@@ -78,3 +78,172 @@ def test_get_curves_not_found():
         assert "не найдены" in response.json()["detail"]
     finally:
         app.dependency_overrides.clear()
+
+def make_custom_curve_rows():
+    """Тестовая базовая кривая из 19 точек."""
+    labels = [
+        "1w", "2w", "1m", "2m", "3m",
+        "6m", "9m", "1y", "2y", "3y",
+        "4y", "5y", "6y", "7y", "8y",
+        "9y", "10y", "15y", "20y",
+    ]
+
+    rates = [13.0] * 19
+    rates[4] = 13.5384   # 3m
+    rates[7] = 14.1835   # 1y
+    rates[16] = 17.0535  # 10y
+
+    return [
+        {
+            "tenor_label": label,
+            "tenor_years": float(index + 1) / 12,
+            "rate_pct": rates[index],
+            "order_no": index + 1,
+        }
+        for index, label in enumerate(labels)
+    ]
+
+
+def test_custom_scenario_success():
+    app.dependency_overrides[get_db] = (
+        lambda: FakeConnection(make_custom_curve_rows())
+    )
+
+    try:
+        client = TestClient(app)
+
+        response = client.post(
+            "/api/v1/curves/custom-scenario",
+            json={
+                "report_date": "2026-11-20",
+                "shifts": [
+                    {"tenor_label": "3m", "shift_pp": 2},
+                    {"tenor_label": "10y", "shift_pp": -0.5},
+                ],
+            },
+        )
+
+        assert response.status_code == 200
+
+        data = response.json()
+        assert data["report_date"] == "2026-11-20"
+        assert len(data["points"]) == 19
+
+        points = {
+            point["tenor_label"]: point
+            for point in data["points"]
+        }
+
+        assert points["3m"]["base_rate_pct"] == 13.5384
+        assert points["3m"]["shift_pp"] == 2
+        assert points["3m"]["rate_pct"] == 15.5384
+
+        assert points["1y"]["base_rate_pct"] == 14.1835
+        assert points["1y"]["shift_pp"] == 0
+        assert points["1y"]["rate_pct"] == 14.1835
+
+        assert points["10y"]["base_rate_pct"] == 17.0535
+        assert points["10y"]["shift_pp"] == -0.5
+        assert points["10y"]["rate_pct"] == 16.5535
+
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_custom_scenario_not_found():
+    app.dependency_overrides[get_db] = lambda: FakeConnection([])
+
+    try:
+        client = TestClient(app)
+
+        response = client.post(
+            "/api/v1/curves/custom-scenario",
+            json={
+                "report_date": "2026-11-20",
+                "shifts": [
+                    {"tenor_label": "3m", "shift_pp": 2},
+                ],
+            },
+        )
+
+        assert response.status_code == 404
+
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_custom_scenario_unknown_tenor():
+    app.dependency_overrides[get_db] = (
+        lambda: FakeConnection(make_custom_curve_rows())
+    )
+
+    try:
+        client = TestClient(app)
+
+        response = client.post(
+            "/api/v1/curves/custom-scenario",
+            json={
+                "report_date": "2026-11-20",
+                "shifts": [
+                    {"tenor_label": "99y", "shift_pp": 2},
+                ],
+            },
+        )
+
+        assert response.status_code == 422
+        assert "Неизвестные бакеты" in response.json()["detail"]
+
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_custom_scenario_duplicate_tenor():
+    app.dependency_overrides[get_db] = (
+        lambda: FakeConnection(make_custom_curve_rows())
+    )
+
+    try:
+        client = TestClient(app)
+
+        response = client.post(
+            "/api/v1/curves/custom-scenario",
+            json={
+                "report_date": "2026-11-20",
+                "shifts": [
+                    {"tenor_label": "3m", "shift_pp": 2},
+                    {"tenor_label": "3m", "shift_pp": 1},
+                ],
+            },
+        )
+
+        assert response.status_code == 422
+        assert "повторно" in response.json()["detail"]
+
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_custom_scenario_all_zero_shifts():
+    app.dependency_overrides[get_db] = (
+        lambda: FakeConnection(make_custom_curve_rows())
+    )
+
+    try:
+        client = TestClient(app)
+
+        response = client.post(
+            "/api/v1/curves/custom-scenario",
+            json={
+                "report_date": "2026-11-20",
+                "shifts": [
+                    {"tenor_label": "3m", "shift_pp": 0},
+                    {"tenor_label": "10y", "shift_pp": 0},
+                ],
+            },
+        )
+
+        assert response.status_code == 422
+        assert "ненулевой сдвиг" in response.json()["detail"]
+
+    finally:
+        app.dependency_overrides.clear()

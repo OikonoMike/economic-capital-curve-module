@@ -10,7 +10,11 @@ from sqlalchemy.engine import Connection
 from openpyxl import Workbook
 
 from src.curves_api.database import get_db
-from src.curves_api.schemas import CurveRow
+from src.curves_api.schemas import (
+    CurveRow,
+    CustomScenarioRequest,
+    CustomScenarioResponse,
+)
 
 router = APIRouter()
 
@@ -162,3 +166,100 @@ def export_curves(
             "Content-Disposition": f'attachment; filename="{filename}.xlsx"'
         },
     )
+
+@router.post(
+    "/api/v1/curves/custom-scenario",
+    response_model=CustomScenarioResponse,
+)
+def calculate_custom_scenario(
+    request: CustomScenarioRequest,
+    db: Connection = Depends(get_db),
+):
+    # Проверяем наличие ненулевых сдвигов
+    if not any(item.shift_pp != 0 for item in request.shifts):
+        raise HTTPException(
+            status_code=422,
+            detail="Необходимо указать хотя бы один ненулевой сдвиг",
+        )
+
+    # Получаем базовую кривую
+    query = text("""
+        SELECT
+            LOWER(tenor_label) AS tenor_label,
+            tenor_years,
+            rate_pct,
+            order_no
+        FROM curve_latest
+        WHERE report_date = :report_date
+          AND scenario_id = 0
+        ORDER BY order_no
+    """)
+
+    result = db.execute(
+        query,
+        {"report_date": request.report_date},
+    )
+
+    base_rows = [dict(row) for row in result.mappings().all()]
+
+    if not base_rows:
+        raise HTTPException(
+            status_code=404,
+            detail=(
+                f"Базовая кривая за дату "
+                f"{request.report_date.isoformat()} не найдена"
+            ),
+        )
+
+    # Формируем словарь пользовательских сдвигов
+    shifts = {}
+
+    for item in request.shifts:
+        label = item.tenor_label.strip().lower()
+
+        if label in shifts:
+            raise HTTPException(
+                status_code=422,
+                detail=f"Бакет {label} указан повторно",
+            )
+
+        shifts[label] = item.shift_pp
+
+    # Проверяем существование всех бакетов
+    available_labels = {
+        row["tenor_label"]
+        for row in base_rows
+    }
+
+    unknown_labels = set(shifts) - available_labels
+
+    if unknown_labels:
+        raise HTTPException(
+            status_code=422,
+            detail=(
+                "Неизвестные бакеты: "
+                + ", ".join(sorted(unknown_labels))
+            ),
+        )
+
+    # Рассчитываем пользовательскую кривую
+    points = []
+
+    for row in base_rows:
+        label = row["tenor_label"]
+
+        base_rate = float(row["rate_pct"])
+        shift = shifts.get(label, 0.0)
+
+        points.append({
+            "tenor_label": label,
+            "tenor_years": float(row["tenor_years"]),
+            "base_rate_pct": base_rate,
+            "shift_pp": shift,
+            "rate_pct": base_rate + shift,
+        })
+
+    return {
+        "report_date": request.report_date,
+        "points": points,
+    }
