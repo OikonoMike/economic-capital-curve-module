@@ -125,6 +125,7 @@ async function loadCurves() {
             renderTable([]);
             renderChart([]);
             scenariosFilter.style.display = "none";
+            document.getElementById('openScenarioFormBtn').disabled = true;
             return;
         }
 
@@ -132,6 +133,7 @@ async function loadCurves() {
 
         const data = await response.json();
         allRows = data;
+         document.getElementById('openScenarioFormBtn').disabled = false;
 
         scenariosFilter.style.display = "flex";
         applyFilter();
@@ -140,6 +142,7 @@ async function loadCurves() {
     } catch (err) {
         console.error(err);
         showMessage("Сервис недоступен. Проверьте бэкенд.", "error");
+        document.getElementById('openScenarioFormBtn').disabled = true;
     }
 }
 
@@ -194,3 +197,72 @@ downloadExcelBtn.addEventListener("click", () => {
 loadBtn.addEventListener("click", loadCurves);
 
 scenariosFilter.addEventListener("change", applyFilter);
+
+const FORM_TENORS = [
+    '1d', '1m', '3m', '6m', '9m', '1y', '1.5y', '2y', '3y', '4y', 
+    '5y', '6y', '7y', '8y', '9y', '10y', '15y', '20y', '30y'
+];
+
+const modal = document.getElementById('scenarioModal');
+const openBtn = document.getElementById('openScenarioFormBtn');
+const closeBtn = document.getElementById('closeModalBtn');
+const submitBtn = document.getElementById('submitScenarioBtn');
+const inputsContainer = document.getElementById('scenarioInputs');
+
+openBtn.addEventListener('click', () => {
+    inputsContainer.innerHTML = '';
+    
+    FORM_TENORS.forEach(tenor => {
+        const div = document.createElement('div');
+        div.className = 'input-group';
+        div.innerHTML = `
+            <label>${tenor} (п.п.)</label>
+            <input type="text" id="shift_${tenor}" placeholder="+2 или -0.5">
+        `;
+        inputsContainer.appendChild(div);
+    });
+    
+    modal.style.display = "block";
+});
+
+closeBtn.addEventListener('click', () => {
+    modal.style.display = "none";
+});
+
+window.addEventListener('click', (event) => {
+    if (event.target === modal) {
+        modal.style.display = "none";
+    }
+});
+
+submitBtn.addEventListener('click', () => {
+    const shifts = {};
+    let hasValue = false;
+
+    FORM_TENORS.forEach(tenor => {
+        const input = document.getElementById(`shift_${tenor}`);
+        let val = input.value.trim();
+
+        if (val !== '') {
+            hasValue = true;
+            val = val.replace(',', '.');
+            const num = parseFloat(val);
+            
+            if (isNaN(num)) {
+                alert(`Некорректное число для срока ${tenor}`);
+                return;
+            }
+            shifts[tenor] = num;
+        } else {
+            shifts[tenor] = 0;
+        }
+    });
+
+    if (!hasValue) {
+        alert("Вы оставили все поля пустыми. Укажите хотя бы один сдвиг или введите 0.");
+        return;
+    }
+
+    console.log("Собранные сдвиги:", shifts);
+    alert("Данные собраны! (В следующем шаге мы отправим их в API)");
+});
