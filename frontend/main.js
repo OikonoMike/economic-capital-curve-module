@@ -16,7 +16,6 @@ const dateInput = document.getElementById("dateInput");
 const loadBtn = document.getElementById("loadBtn");
 const messageEl = document.getElementById("message");
 const resultsBody = document.querySelector("#resultsTable tbody");
-const historyBody = document.querySelector("#historyTable tbody");
 const downloadCsvBtn = document.getElementById("downloadCsv");
 const downloadExcelBtn = document.getElementById("downloadExcel");
 const scenarioSelect = document.getElementById("scenarioSelect");
@@ -168,28 +167,6 @@ async function loadCurves() {
     }
 }
 
-async function loadRuns() {
-    try {
-        const response = await fetch(`${API_BASE}/runs`);
-        if (!response.ok) throw new Error();
-        const data = await response.json();
-        historyBody.innerHTML = "";
-        data.forEach(row => {
-            const tr = document.createElement("tr");
-            tr.innerHTML = `
-                <td>${row.report_date}</td>
-                <td>${row.run_type}</td>
-                <td>${row.status}</td>
-                <td>${new Date(row.started_at).toLocaleString('ru-RU')}</td>
-                <td>${row.error_message || "—"}</td>
-            `;
-            historyBody.appendChild(tr);
-        });
-    } catch (err) {
-        console.warn("Не удалось загрузить историю запусков", err);
-    }
-}
-
 downloadCsvBtn.addEventListener("click", () => {
     if (allRows.length === 0) {
         showMessage("Нет данных для экспорта.", "error");
@@ -233,4 +210,3 @@ if (scenarioSelect) {
     scenarioSelect.addEventListener("change", applyScenarioFilter);
 }
 
-loadRuns();
