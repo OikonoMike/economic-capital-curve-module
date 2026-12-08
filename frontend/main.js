@@ -98,6 +98,46 @@ function renderChart(rows) {
     });
 }
 
+function renderChartWithCustom(standardRows, customPoints) {
+    const ctx = document.getElementById("curveChart").getContext("2d");
+    if (chartInstance) chartInstance.destroy();
+    
+    const basePoints = standardRows.filter(r => r.scenario_id === 0);
+    const labels = basePoints.map(r => r.tenor_label);
+    const baseData = basePoints.map(r => r.rate_pct);
+    const customData = customPoints.map(p => p.rate_pct);
+
+    chartInstance = new Chart(ctx, {
+        type: "line",
+        data: {
+            labels: labels,
+            datasets: [
+                {
+                    label: "Базовая кривая",
+                    data: baseData,
+                    borderColor: "blue",
+                    fill: false,
+                },
+                {
+                    label: "Пользовательский сценарий",
+                    data: customData,
+                    borderColor: "red",
+                    borderDash: [5, 5],
+                    fill: false,
+                }
+            ]
+        },
+        options: {
+            responsive: false,
+            plugins: { legend: { position: "top" } },
+            scales: {
+                y: { title: { display: true, text: "Ставка, %" } },
+                x: { title: { display: true, text: "Тенор" } },
+            },
+        },
+    });
+}
+
 function applyFilter() {
     const selectedIds = getSelectedScenarios();
     const filteredRows = allRows.filter(r => selectedIds.includes(r.scenario_id));
@@ -235,8 +275,9 @@ window.addEventListener('click', (event) => {
     }
 });
 
-submitBtn.addEventListener('click', () => {
-    const shifts = {};
+submitBtn.addEventListener('click', async () => {
+    const reportDate = dateInput.value;
+    const shiftsArray = [];
     let hasValue = false;
 
     FORM_TENORS.forEach(tenor => {
@@ -244,7 +285,6 @@ submitBtn.addEventListener('click', () => {
         let val = input.value.trim();
 
         if (val !== '') {
-            hasValue = true;
             val = val.replace(',', '.');
             const num = parseFloat(val);
             
@@ -252,17 +292,52 @@ submitBtn.addEventListener('click', () => {
                 alert(`Некорректное число для срока ${tenor}`);
                 return;
             }
-            shifts[tenor] = num;
-        } else {
-            shifts[tenor] = 0;
+            
+            if (num !== 0) {
+                hasValue = true;
+                shiftsArray.push({
+                    tenor_label: tenor,
+                    shift_pp: num
+                });
+            }
         }
     });
 
     if (!hasValue) {
-        alert("Вы оставили все поля пустыми. Укажите хотя бы один сдвиг или введите 0.");
+        alert("Вы оставили все поля пустыми или ввели только нули. Укажите хотя бы один ненулевой сдвиг.");
         return;
     }
 
-    console.log("Собранные сдвиги:", shifts);
-    alert("Данные собраны! (В следующем шаге мы отправим их в API)");
+    const payload = {
+        report_date: reportDate,
+        shifts: shiftsArray
+    };
+
+    submitBtn.disabled = true;
+    const originalText = submitBtn.textContent;
+    submitBtn.textContent = "Расчёт...";
+
+    try {
+        const response = await fetch(`${API_BASE}/api/v1/curves/custom-scenario`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+        });
+
+        if (!response.ok) {
+            const errorData = await response.json();
+            throw new Error(errorData.detail || "Ошибка сервера");
+        }
+
+        const customData = await response.json();
+        
+        modal.style.display = "none";
+        renderChartWithCustom(allRows, customData.points);
+
+    } catch (err) {
+        alert(`Ошибка при расчёте: ${err.message}`);
+    } finally {
+        submitBtn.disabled = false;
+        submitBtn.textContent = originalText;
+    }
 });
