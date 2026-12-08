@@ -196,7 +196,13 @@ downloadCsvBtn.addEventListener("click", () => {
         return;
     }
     const headers = Object.keys(allRows[0]);
-    const rows = allRows.map(r => headers.map(h => r[h]));
+    const rows = allRows.map(r => headers.map(h => {
+        let val = r[h];
+        if (typeof val === 'boolean') {
+            return val ? 'true' : 'false';
+        }
+        return val;
+    }));
     const csv = [headers, ...rows].map(e => e.join(";")).join("\n");
     const blob = new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8;" });
     const link = document.createElement("a");
@@ -210,7 +216,13 @@ downloadExcelBtn.addEventListener("click", () => {
         showMessage("Нет данных для экспорта.", "error");
         return;
     }
-    const worksheet = XLSX.utils.json_to_sheet(allRows);
+     const exportData = allRows.map(r => {
+        const newRow = { ...r };
+        newRow.is_interpolated = r.is_interpolated ? 'true' : 'false';
+        newRow.is_extrapolated = r.is_extrapolated ? 'true' : 'false';
+        return newRow;
+    });
+    const worksheet = XLSX.utils.json_to_sheet(exportData);
     const workbook = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(workbook, worksheet, "Curves");
     XLSX.writeFile(workbook, `curves_${dateInput.value}.xlsx`);
