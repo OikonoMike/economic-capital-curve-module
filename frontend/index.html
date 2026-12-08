@@ -14,11 +14,17 @@
         <label for="dateInput">Выберите дату:</label>
         <input type="date" id="dateInput">
         <button id="loadBtn">Получить данные</button>
+    </div>
 
-        <label for="scenarioSelect" style="margin-left: 16px;">Сценарий:</label>
-        <select id="scenarioSelect">
-            <option value="all">Все сценарии</option>
-        </select>
+    <div id="scenariosFilter" class="scenarios-filter" style="display: none;">
+        <strong>Отобразить кривые:</strong>
+        <label><input type="checkbox" value="0" checked> Базовый</label>
+        <label><input type="checkbox" value="1"> Сдвиг вверх</label>
+        <label><input type="checkbox" value="2"> Сдвиг вниз</label>
+        <label><input type="checkbox" value="3"> Увеличение наклона</label>
+        <label><input type="checkbox" value="4"> Уменьшение наклона</label>
+        <label><input type="checkbox" value="5"> Рост коротких</label>
+        <label><input type="checkbox" value="6"> Снижение коротких</label>
     </div>
 
     <div id="message" class="message"></div>
