@@ -14,6 +14,7 @@
         <label for="dateInput">Выберите дату:</label>
         <input type="date" id="dateInput">
         <button id="loadBtn">Получить данные</button>
+        <button id="openScenarioFormBtn" disabled>Добавить сценарий</button>
     </div>
 
     <div id="scenariosFilter" class="scenarios-filter" style="display: none;">
@@ -58,6 +59,18 @@
     <h2>График кривых</h2>
     <canvas id="curveChart" width="800" height="400"></canvas>
 
+<div id="scenarioModal" class="modal">
+    <div class="modal-content">
+        <span class="close-btn" id="closeModalBtn">&times;</span>
+        <h2>Пользовательский стресс-сценарий</h2>
+        <p>Задайте сдвиги (в п.п.) для каждого срока. Оставьте пустым или укажите 0, если сдвига нет.</p>
+
+        <div id="scenarioInputs" class="inputs-grid"></div>
+        
+        <button id="submitScenarioBtn">Рассчитать</button>
+    </div>
+</div>
+    
     <script src="main.js"></script>
 </body>
 </html>
