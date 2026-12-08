@@ -113,7 +113,7 @@ def test_custom_scenario_success():
         client = TestClient(app)
 
         response = client.post(
-            "/api/v1/curves/custom-scenario",
+            "/v1/curves/custom-scenario",
             json={
                 "report_date": "2026-11-20",
                 "shifts": [
@@ -157,7 +157,7 @@ def test_custom_scenario_not_found():
         client = TestClient(app)
 
         response = client.post(
-            "/api/v1/curves/custom-scenario",
+            "/v1/curves/custom-scenario",
             json={
                 "report_date": "2026-11-20",
                 "shifts": [
@@ -181,7 +181,7 @@ def test_custom_scenario_unknown_tenor():
         client = TestClient(app)
 
         response = client.post(
-            "/api/v1/curves/custom-scenario",
+            "/v1/curves/custom-scenario",
             json={
                 "report_date": "2026-11-20",
                 "shifts": [
@@ -206,7 +206,7 @@ def test_custom_scenario_duplicate_tenor():
         client = TestClient(app)
 
         response = client.post(
-            "/api/v1/curves/custom-scenario",
+            "/v1/curves/custom-scenario",
             json={
                 "report_date": "2026-11-20",
                 "shifts": [
@@ -232,7 +232,7 @@ def test_custom_scenario_all_zero_shifts():
         client = TestClient(app)
 
         response = client.post(
-            "/api/v1/curves/custom-scenario",
+            "/v1/curves/custom-scenario",
             json={
                 "report_date": "2026-11-20",
                 "shifts": [

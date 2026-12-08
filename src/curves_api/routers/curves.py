@@ -168,7 +168,7 @@ def export_curves(
     )
 
 @router.post(
-    "/api/v1/curves/custom-scenario",
+    "/v1/curves/custom-scenario",
     response_model=CustomScenarioResponse,
 )
 def calculate_custom_scenario(
