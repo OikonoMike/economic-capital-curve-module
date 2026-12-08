@@ -54,6 +54,17 @@ th {
     background: #d1ecf1;
     color: #0c5460;
 }
+.scenarios-filter {
+    margin: 15px 0;
+    display: flex;
+    gap: 15px;
+    flex-wrap: wrap;
+    align-items: center;
+}
+.scenarios-filter label {
+    cursor: pointer;
+    font-size: 14px;
+}
 canvas {
     background: white;
     border: 1px solid #ccc;
