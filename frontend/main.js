@@ -318,7 +318,7 @@ submitBtn.addEventListener('click', async () => {
     submitBtn.textContent = "Расчёт...";
 
     try {
-        const response = await fetch(`${API_BASE}/api/v1/curves/custom-scenario`, {
+        const response = await fetch(`${API_BASE}/v1/curves/custom-scenario`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(payload)
