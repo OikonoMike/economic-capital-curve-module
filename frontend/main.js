@@ -48,8 +48,8 @@ function renderTable(rows) {
             <td>${row.rate_pct}</td>
             <td>${row.discount_factor}</td>
             <td>${row.method}</td>
-            <td>${row.is_interpolated ? "да" : "—"}</td>
-            <td>${row.is_extrapolated ? "да" : "—"}</td>
+            <td>${row.is_interpolated ? "true" : "false"}</td>
+            <td>${row.is_extrapolated ? "true" : "false"}</td>
             <td>${row.calculated_at}</td>
             <td>${row.run_type}</td>
         `;
