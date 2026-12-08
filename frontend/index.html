@@ -14,11 +14,18 @@
         <label for="dateInput">Выберите дату:</label>
         <input type="date" id="dateInput">
         <button id="loadBtn">Получить данные</button>
+        <button id="openScenarioFormBtn" disabled>Добавить сценарий</button>
+    </div>
 
-        <label for="scenarioSelect" style="margin-left: 16px;">Сценарий:</label>
-        <select id="scenarioSelect">
-            <option value="all">Все сценарии</option>
-        </select>
+    <div id="scenariosFilter" class="scenarios-filter" style="display: none;">
+        <strong>Отобразить кривые:</strong>
+        <label><input type="checkbox" value="0" checked> Базовый</label>
+        <label><input type="checkbox" value="1"> Сдвиг вверх</label>
+        <label><input type="checkbox" value="2"> Сдвиг вниз</label>
+        <label><input type="checkbox" value="3"> Увеличение наклона</label>
+        <label><input type="checkbox" value="4"> Уменьшение наклона</label>
+        <label><input type="checkbox" value="5"> Рост коротких</label>
+        <label><input type="checkbox" value="6"> Снижение коротких</label>
     </div>
 
     <div id="message" class="message"></div>
@@ -32,7 +39,7 @@
                 <th>Срок (лет)</th>
                 <th>Ставка, %</th>
                 <th>DF</th>
-                <th>Метод</th>
+                <th>Метод получения базовой ставки</th>
                 <th>Интерп.</th>
                 <th>Экстрап.</th>
                 <th>Время расчёта</th>
@@ -47,23 +54,23 @@
         <button id="downloadExcel">Скачать Excel</button>
     </div>
 
-    <h2>История запусков</h2>
-    <table id="historyTable">
-        <thead>
-            <tr>
-                <th>Дата</th>
-                <th>Тип</th>
-                <th>Статус</th>
-                <th>Время</th>
-                <th>Ошибка</th>
-            </tr>
-        </thead>
-        <tbody></tbody>
-    </table>
-
+    <p style="margin-bottom: 20px;"><a href="history.html" target="_blank">Посмотреть историю запусков (откроется в новой вкладке)</a></p>
+    
     <h2>График кривых</h2>
     <canvas id="curveChart" width="800" height="400"></canvas>
 
+<div id="scenarioModal" class="modal">
+    <div class="modal-content">
+        <span class="close-btn" id="closeModalBtn">&times;</span>
+        <h2>Пользовательский стресс-сценарий</h2>
+        <p>Задайте сдвиги (в п.п.) для каждого срока. Оставьте пустым или укажите 0, если сдвига нет.</p>
+
+        <div id="scenarioInputs" class="inputs-grid"></div>
+        
+        <button id="submitScenarioBtn">Рассчитать</button>
+    </div>
+</div>
+    
     <script src="main.js"></script>
 </body>
 </html>
