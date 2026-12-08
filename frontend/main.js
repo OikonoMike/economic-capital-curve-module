@@ -16,6 +16,17 @@ const downloadCsvBtn = document.getElementById("downloadCsv");
 const downloadExcelBtn = document.getElementById("downloadExcel");
 const scenariosFilter = document.getElementById("scenariosFilter");
 
+const modal = document.getElementById('scenarioModal');
+const openBtn = document.getElementById('openScenarioFormBtn');
+const closeBtn = document.getElementById('closeModalBtn');
+const submitBtn = document.getElementById('submitScenarioBtn');
+const inputsContainer = document.getElementById('scenarioInputs');
+
+const FORM_TENORS = [
+    '1d', '1m', '3m', '6m', '9m', '1y', '1.5y', '2y', '3y', '4y', 
+    '5y', '6y', '7y', '8y', '9y', '10y', '15y', '20y', '30y'
+];
+
 let allRows = [];
 let chartInstance = null;
 
@@ -173,8 +184,8 @@ async function loadCurves() {
 
         const data = await response.json();
         allRows = data;
-         document.getElementById('openScenarioFormBtn').disabled = false;
-
+        
+        document.getElementById('openScenarioFormBtn').disabled = false;
         scenariosFilter.style.display = "flex";
         applyFilter();
         
@@ -235,19 +246,7 @@ downloadExcelBtn.addEventListener("click", () => {
 });
 
 loadBtn.addEventListener("click", loadCurves);
-
 scenariosFilter.addEventListener("change", applyFilter);
-
-const FORM_TENORS = [
-    '1d', '1m', '3m', '6m', '9m', '1y', '1.5y', '2y', '3y', '4y', 
-    '5y', '6y', '7y', '8y', '9y', '10y', '15y', '20y', '30y'
-];
-
-const modal = document.getElementById('scenarioModal');
-const openBtn = document.getElementById('openScenarioFormBtn');
-const closeBtn = document.getElementById('closeModalBtn');
-const submitBtn = document.getElementById('submitScenarioBtn');
-const inputsContainer = document.getElementById('scenarioInputs');
 
 openBtn.addEventListener('click', () => {
     inputsContainer.innerHTML = '';
@@ -318,7 +317,7 @@ submitBtn.addEventListener('click', async () => {
     submitBtn.textContent = "Расчёт...";
 
     try {
-        const response = await fetch(`${API_BASE}/v1/curves/custom-scenario`, {
+        const response = await fetch(`${API_BASE}/api/v1/curves/custom-scenario`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(payload)
