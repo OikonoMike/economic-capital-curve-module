@@ -3,13 +3,9 @@ const API_BASE = window.location.hostname === "localhost" || window.location.hos
     : `http://${window.location.hostname}:8000`;
 
 const SCENARIO_NAMES = {
-    0: "Базовый",
-    1: "Сдвиг вверх",
-    2: "Сдвиг вниз",
-    3: "Увеличение наклона",
-    4: "Уменьшение наклона",
-    5: "Рост коротких",
-    6: "Снижение коротких"
+    0: "Базовый", 1: "Сдвиг вверх, %", 2: "Сдвиг вниз, %",
+    3: "Увеличение наклона, %", 4: "Уменьшение наклона, %",
+    5: "Рост коротких, %", 6: "Снижение коротких, %"
 };
 
 const dateInput = document.getElementById("dateInput");
@@ -18,7 +14,7 @@ const messageEl = document.getElementById("message");
 const resultsBody = document.querySelector("#resultsTable tbody");
 const downloadCsvBtn = document.getElementById("downloadCsv");
 const downloadExcelBtn = document.getElementById("downloadExcel");
-const scenarioSelect = document.getElementById("scenarioSelect");
+const scenariosFilter = document.getElementById("scenariosFilter");
 
 let allRows = [];
 let chartInstance = null;
@@ -31,6 +27,11 @@ function showMessage(text, type = "info") {
 function clearMessage() {
     messageEl.className = "message";
     messageEl.textContent = "";
+}
+
+function getSelectedScenarios() {
+    const checkboxes = scenariosFilter.querySelectorAll('input[type="checkbox"]:checked');
+    return Array.from(checkboxes).map(cb => parseInt(cb.value));
 }
 
 function renderTable(rows) {
@@ -56,32 +57,6 @@ function renderTable(rows) {
     });
 }
 
-function fillScenarioSelect(rows) {
-    if (!scenarioSelect) return;
-    scenarioSelect.innerHTML = '<option value="all">Все сценарии</option>';
-    
-    const seen = new Set();
-    rows.forEach(r => {
-        if (!seen.has(r.scenario_id)) {
-            seen.add(r.scenario_id);
-            const option = document.createElement("option");
-            option.value = r.scenario_id;
-            const name = SCENARIO_NAMES[r.scenario_id] || r.scenario_code;
-            option.textContent = `${r.scenario_code} — ${name}`;
-            scenarioSelect.appendChild(option);
-        }
-    });
-}
-
-function applyScenarioFilter() {
-    if (!scenarioSelect) return;
-    const val = scenarioSelect.value;
-    const filtered = val === "all"
-        ? allRows
-        : allRows.filter(r => String(r.scenario_id) === val);
-    renderTable(filtered);
-}
-
 function renderChart(rows) {
     const ctx = document.getElementById("curveChart").getContext("2d");
     if (chartInstance) chartInstance.destroy();
@@ -99,9 +74,8 @@ function renderChart(rows) {
     const scenarios = {};
     rows.forEach(r => {
         if (!scenarios[r.scenario_id]) {
-            const name = SCENARIO_NAMES[r.scenario_id] || r.scenario_code;
             scenarios[r.scenario_id] = {
-                label: `${r.scenario_code} (${name})`,
+                label: `${r.scenario_code} (${SCENARIO_NAMES[r.scenario_id]})`,
                 data: [],
                 borderColor: r.scenario_id === 0 ? "blue" : `hsl(${r.scenario_id * 50}, 70%, 50%)`,
                 fill: false,
@@ -124,6 +98,14 @@ function renderChart(rows) {
     });
 }
 
+function applyFilter() {
+    const selectedIds = getSelectedScenarios();
+    const filteredRows = allRows.filter(r => selectedIds.includes(r.scenario_id));
+    
+    renderTable(filteredRows);
+    renderChart(filteredRows);
+}
+
 async function loadCurves() {
     clearMessage();
     const date = dateInput.value;
@@ -142,44 +124,42 @@ async function loadCurves() {
             allRows = [];
             renderTable([]);
             renderChart([]);
-            if (scenarioSelect) scenarioSelect.innerHTML = '<option value="all">Все сценарии</option>';
+            scenariosFilter.style.display = "none";
             return;
         }
 
-        if (!response.ok) {
-            throw new Error(`Ошибка сервера: ${response.status}`);
-        }
+        if (!response.ok) throw new Error(`Ошибка сервера: ${response.status}`);
 
         const data = await response.json();
         allRows = data;
-        
-        fillScenarioSelect(data);
-        applyScenarioFilter();
-        renderChart(data);
+
+        scenariosFilter.style.display = "flex";
+        applyFilter();
         
         showMessage(`Загружено ${data.length} строк за ${date}.`, "info");
     } catch (err) {
         console.error(err);
-        showMessage(
-            "Сервис недоступен. Проверьте, запущен ли бэкенд и настроен ли CORS.",
-            "error"
-        );
+        showMessage("Сервис недоступен. Проверьте бэкенд.", "error");
     }
 }
 
 downloadCsvBtn.addEventListener("click", () => {
-    if (allRows.length === 0) {
-        showMessage("Нет данных для экспорта.", "error");
+    const selectedIds = getSelectedScenarios();
+    if (selectedIds.length === 0) {
+        showMessage("Ничего не выбрано. Отметьте хотя бы один сценарий для выгрузки.", "error");
         return;
     }
-    const headers = Object.keys(allRows[0]);
-    const rows = allRows.map(r => headers.map(h => {
+
+    const filteredRows = allRows.filter(r => selectedIds.includes(r.scenario_id));
+    if (filteredRows.length === 0) return;
+
+    const headers = Object.keys(filteredRows[0]);
+    const rows = filteredRows.map(r => headers.map(h => {
         let val = r[h];
-        if (typeof val === 'boolean') {
-            return val ? 'true' : 'false';
-        }
+        if (typeof val === 'boolean') return val ? 'true' : 'false';
         return val;
     }));
+    
     const csv = [headers, ...rows].map(e => e.join(";")).join("\n");
     const blob = new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8;" });
     const link = document.createElement("a");
@@ -189,16 +169,22 @@ downloadCsvBtn.addEventListener("click", () => {
 });
 
 downloadExcelBtn.addEventListener("click", () => {
-    if (allRows.length === 0) {
-        showMessage("Нет данных для экспорта.", "error");
+    const selectedIds = getSelectedScenarios();
+    if (selectedIds.length === 0) {
+        showMessage("Ничего не выбрано. Отметьте хотя бы один сценарий для выгрузки.", "error");
         return;
     }
-     const exportData = allRows.map(r => {
+
+    const filteredRows = allRows.filter(r => selectedIds.includes(r.scenario_id));
+    if (filteredRows.length === 0) return;
+
+    const exportData = filteredRows.map(r => {
         const newRow = { ...r };
         newRow.is_interpolated = r.is_interpolated ? 'true' : 'false';
         newRow.is_extrapolated = r.is_extrapolated ? 'true' : 'false';
         return newRow;
     });
+    
     const worksheet = XLSX.utils.json_to_sheet(exportData);
     const workbook = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(workbook, worksheet, "Curves");
@@ -206,7 +192,5 @@ downloadExcelBtn.addEventListener("click", () => {
 });
 
 loadBtn.addEventListener("click", loadCurves);
-if (scenarioSelect) {
-    scenarioSelect.addEventListener("change", applyScenarioFilter);
-}
 
+scenariosFilter.addEventListener("change", applyFilter);
