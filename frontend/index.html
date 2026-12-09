@@ -8,57 +8,60 @@
     <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 </head>
 <body>
-    <h1>Кривые</h1>
+    <div class="container">
+        <h1>Кривые</h1>
 
-    <div class="controls">
-        <label for="dateInput">Выберите дату:</label>
-        <input type="date" id="dateInput">
-        <button id="loadBtn">Получить данные</button>
-        <button id="openScenarioFormBtn" disabled>Добавить сценарий</button>
-        <button id="openHistoryBtn">История запусков</button>
+        <div class="controls">
+            <label for="dateInput" style="font-weight: 500;">Выберите дату:</label>
+            <input type="date" id="dateInput">
+            <button id="loadBtn">Получить данные</button>
+            <button id="openScenarioFormBtn" disabled>Добавить сценарий</button>
+            <button id="openHistoryBtn">История запусков</button>
+        </div>
+
+        <div id="scenariosFilter" class="scenarios-filter" style="display: none;">
+            <strong>Отобразить кривые:</strong>
+            <label><input type="checkbox" value="0" checked> Базовый</label>
+            <label><input type="checkbox" value="1"> Сдвиг вверх</label>
+            <label><input type="checkbox" value="2"> Сдвиг вниз</label>
+            <label><input type="checkbox" value="3"> Увеличение наклона</label>
+            <label><input type="checkbox" value="4"> Уменьшение наклона</label>
+            <label><input type="checkbox" value="5"> Рост коротких</label>
+            <label><input type="checkbox" value="6"> Снижение коротких</label>
+        </div>
+
+        <div id="message" class="message"></div>
+
+        <h2>Результаты</h2>
+        <div class="table-wrapper">
+            <table id="resultsTable">
+                <thead>
+                    <tr>
+                        <th>Сценарий</th>
+                        <th>Тенор</th>
+                        <th>Срок (лет)</th>
+                        <th>Ставка, %</th>
+                        <th>DF</th>
+                        <th>Метод получения базовой ставки</th>
+                        <th>Интерп.</th>
+                        <th>Экстрап.</th>
+                        <th>Время расчёта</th>
+                        <th>Тип запуска</th>
+                    </tr>
+                </thead>
+                <tbody></tbody>
+            </table>
+        </div>
+
+        <div class="downloads">
+            <button id="downloadCsv">Скачать CSV</button>
+            <button id="downloadExcel">Скачать Excel</button>
+        </div>
+
+        <h2>График кривых</h2>
+        <canvas id="curveChart" width="800" height="400"></canvas>
     </div>
 
-    <div id="scenariosFilter" class="scenarios-filter" style="display: none;">
-        <strong>Отобразить кривые:</strong>
-        <label><input type="checkbox" value="0" checked> Базовый</label>
-        <label><input type="checkbox" value="1"> Сдвиг вверх</label>
-        <label><input type="checkbox" value="2"> Сдвиг вниз</label>
-        <label><input type="checkbox" value="3"> Увеличение наклона</label>
-        <label><input type="checkbox" value="4"> Уменьшение наклона</label>
-        <label><input type="checkbox" value="5"> Рост коротких</label>
-        <label><input type="checkbox" value="6"> Снижение коротких</label>
-    </div>
-
-    <div id="message" class="message"></div>
-
-    <h2>Результаты</h2>
-    <table id="resultsTable">
-        <thead>
-            <tr>
-                <th>Сценарий</th>
-                <th>Тенор</th>
-                <th>Срок (лет)</th>
-                <th>Ставка, %</th>
-                <th>DF</th>
-                <th>Метод получения базовой ставки</th>
-                <th>Интерп.</th>
-                <th>Экстрап.</th>
-                <th>Время расчёта</th>
-                <th>Тип запуска</th>
-            </tr>
-        </thead>
-        <tbody></tbody>
-    </table>
-
-    <div class="downloads">
-        <button id="downloadCsv">Скачать CSV</button>
-        <button id="downloadExcel">Скачать Excel</button>
-    </div>
-
-    <h2>График кривых</h2>
-    <canvas id="curveChart" width="800" height="400"></canvas>
-
-    <!-- Модальное окно: Добавить сценарий -->
     <div id="scenarioModal" class="modal">
         <div class="modal-content">
             <span class="close-btn" id="closeModalBtn">&times;</span>
@@ -69,23 +72,24 @@
         </div>
     </div>
 
-    <!-- Модальное окно: История -->
     <div id="historyModal" class="modal">
         <div class="modal-content">
             <span class="close-btn" id="closeHistoryBtn">&times;</span>
             <h2>История запусков</h2>
-            <table id="historyTable">
-                <thead>
-                    <tr>
-                        <th>Дата</th>
-                        <th>Тип</th>
-                        <th>Статус</th>
-                        <th>Время</th>
-                        <th>Ошибка</th>
-                    </tr>
-                </thead>
-                <tbody></tbody>
-            </table>
+            <div class="table-wrapper">
+                <table id="historyTable">
+                    <thead>
+                        <tr>
+                            <th>Дата</th>
+                            <th>Тип</th>
+                            <th>Статус</th>
+                            <th>Время</th>
+                            <th>Ошибка</th>
+                        </tr>
+                    </thead>
+                    <tbody></tbody>
+                </table>
+            </div>
         </div>
     </div>
 
