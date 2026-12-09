@@ -1,13 +1,9 @@
 const API_BASE = "/api";
 
 const SCENARIO_NAMES = {
-    0: "Базовый",
-    1: "Сдвиг вверх, %",
-    2: "Сдвиг вниз, %",
-    3: "Увеличение наклона, %",
-    4: "Уменьшение наклона, %",
-    5: "Рост коротких, %",
-    6: "Снижение коротких, %"
+    0: "Базовый", 1: "Сдвиг вверх, %", 2: "Сдвиг вниз, %",
+    3: "Увеличение наклона, %", 4: "Уменьшение наклона, %",
+    5: "Рост коротких, %", 6: "Снижение коротких, %"
 };
 
 const dateInput = document.getElementById("dateInput");
@@ -159,6 +155,15 @@ function applyFilter() {
     renderChart(filteredRows);
 }
 
+dateInput.addEventListener('change', () => {
+    allRows = [];
+    if (chartInstance) chartInstance.destroy();
+    document.getElementById('openScenarioFormBtn').disabled = true;
+    scenariosFilter.style.display = "none";
+    renderTable([]);
+    clearMessage();
+});
+
 async function loadCurves() {
     clearMessage();
     const date = dateInput.value;
@@ -294,7 +299,7 @@ submitBtn.addEventListener('click', async () => {
             val = val.replace(',', '.');
             const num = Number(val);
             
-            if (isNaN(num) || !/^-?\d+(\.\d+)?$/.test(val)) {
+            if (isNaN(num) || !/^[+-]?\d+(\.\d+)?$/.test(val)) {
                 errorTenor = tenor;
                 return;
             }
@@ -310,7 +315,7 @@ submitBtn.addEventListener('click', async () => {
     });
 
     if (errorTenor) {
-        alert(`Некорректное значение для бакета ${errorTenor}. Введите число (например, 2 или -0.5).`);
+        alert(`Некорректное значение для бакета ${errorTenor}. Введите число (например, 2, +2 или -0.5).`);
         return;
     }
 
@@ -343,7 +348,7 @@ submitBtn.addEventListener('click', async () => {
         const customData = await response.json();
         
         if (dateInput.value !== reportDate) {
-            console.warn("Дата изменилась во время запроса. Старый результат сброшен.");
+            console.warn("Дата изменилась во время запроса. Игнорируем старый результат.");
             return;
         }
 
