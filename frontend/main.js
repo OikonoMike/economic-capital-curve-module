@@ -181,6 +181,11 @@ async function loadCurves() {
     try {
         const response = await fetch(`${API_BASE}/curves?date=${date}`);
 
+        if (dateInput.value !== date) {
+            console.warn("Дата изменилась во время загрузки. Игнорируем ответ за " + date);
+            return; 
+        }
+
         if (response.status === 404) {
             showMessage(`Кривые за ${date} не найдены.`, "error");
             allRows = [];
@@ -194,14 +199,22 @@ async function loadCurves() {
         if (!response.ok) throw new Error(`Ошибка сервера: ${response.status}`);
 
         const data = await response.json();
-        allRows = data;
         
+        if (dateInput.value !== date) {
+            return;
+        }
+
+        allRows = data;
         document.getElementById('openScenarioFormBtn').disabled = false;
         scenariosFilter.style.display = "flex";
         applyFilter();
         
         showMessage(`Загружено ${data.length} строк за ${date}.`, "info");
     } catch (err) {
+        if (dateInput.value !== date) {
+            return;
+        }
+        
         console.error(err);
         showMessage("Сервис недоступен. Проверьте бэкенд.", "error");
         document.getElementById('openScenarioFormBtn').disabled = true;
