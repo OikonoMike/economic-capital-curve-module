@@ -60,10 +60,17 @@ th {
     gap: 15px;
     flex-wrap: wrap;
     align-items: center;
+    background: #fff;
+    padding: 10px;
+    border-radius: 4px;
+    border: 1px solid #ccc;
 }
 .scenarios-filter label {
     cursor: pointer;
     font-size: 14px;
+    display: flex;
+    align-items: center;
+    gap: 5px;
 }
 canvas {
     background: white;
