@@ -1,9 +1,13 @@
 const API_BASE = "/api";
 
 const SCENARIO_NAMES = {
-    0: "Базовый", 1: "Сдвиг вверх, %", 2: "Сдвиг вниз, %",
-    3: "Увеличение наклона, %", 4: "Уменьшение наклона, %",
-    5: "Рост коротких, %", 6: "Снижение коротких, %"
+    0: "Базовый",
+    1: "Сдвиг вверх, %",
+    2: "Сдвиг вниз, %",
+    3: "Увеличение наклона, %",
+    4: "Уменьшение наклона, %",
+    5: "Рост коротких, %",
+    6: "Снижение коротких, %"
 };
 
 const dateInput = document.getElementById("dateInput");
@@ -158,6 +162,10 @@ function applyFilter() {
 async function loadCurves() {
     clearMessage();
     const date = dateInput.value;
+    
+    document.getElementById('openScenarioFormBtn').disabled = true;
+    if (chartInstance) chartInstance.destroy();
+
     if (!date) {
         showMessage("Пожалуйста, выберите дату.", "error");
         return;
@@ -276,6 +284,7 @@ submitBtn.addEventListener('click', async () => {
     const reportDate = dateInput.value;
     const shiftsArray = [];
     let hasValue = false;
+    let errorTenor = null;
 
     FORM_TENORS.forEach(tenor => {
         const input = document.getElementById(`shift_${tenor}`);
@@ -283,10 +292,10 @@ submitBtn.addEventListener('click', async () => {
 
         if (val !== '') {
             val = val.replace(',', '.');
-            const num = parseFloat(val);
+            const num = Number(val);
             
-            if (isNaN(num)) {
-                alert(`Некорректное число для срока ${tenor}`);
+            if (isNaN(num) || !/^-?\d+(\.\d+)?$/.test(val)) {
+                errorTenor = tenor;
                 return;
             }
             
@@ -299,6 +308,11 @@ submitBtn.addEventListener('click', async () => {
             }
         }
     });
+
+    if (errorTenor) {
+        alert(`Некорректное значение для бакета ${errorTenor}. Введите число (например, 2 или -0.5).`);
+        return;
+    }
 
     if (!hasValue) {
         alert("Вы оставили все поля пустыми или ввели только нули. Укажите хотя бы один ненулевой сдвиг.");
@@ -315,7 +329,7 @@ submitBtn.addEventListener('click', async () => {
     submitBtn.textContent = "Расчёт...";
 
     try {
-        const response = await fetch(`${API_BASE}/api/v1/curves/custom-scenario`, {
+        const response = await fetch(`${API_BASE}/v1/curves/custom-scenario`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(payload)
@@ -328,6 +342,11 @@ submitBtn.addEventListener('click', async () => {
 
         const customData = await response.json();
         
+        if (dateInput.value !== reportDate) {
+            console.warn("Дата изменилась во время запроса. Старый результат сброшен.");
+            return;
+        }
+
         modal.style.display = "none";
         renderChartWithCustom(allRows, customData.points);
 
