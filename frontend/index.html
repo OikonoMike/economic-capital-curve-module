@@ -52,7 +52,10 @@
         <section class="panel table-panel">
             <div class="section-head">
                 <div><h2>Результаты по срокам</h2><p class="sub">Данные, показанные на графике</p></div>
-                <button class="secondary" id="downloadCsv">Скачать CSV</button>
+                <div class="downloads" style="display: flex; gap: 10px;">
+                    <button class="secondary" id="downloadCsv">Скачать CSV</button>
+                    <button class="secondary" id="downloadExcel">Скачать Excel</button>
+                </div>
             </div>
             <div class="table-wrap">
                 <table id="resultsTable">
@@ -72,9 +75,6 @@
                     </thead>
                     <tbody></tbody>
                 </table>
-            </div>
-            <div class="downloads">
-                <button class="secondary" id="downloadExcel">Скачать Excel</button>
             </div>
         </section>
     </div>
