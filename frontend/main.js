@@ -145,8 +145,9 @@ function renderChart(rows) {
     chartInstance = new Chart(ctx, {
         type: "line",
         data: { labels, datasets: Object.values(scenarios) },
-        options: {
-            responsive: false,
+       options: {
+            responsive: true,
+            maintainAspectRatio: false,
             plugins: { legend: { position: "top" } },
             scales: {
                 y: { title: { display: true, text: "Ставка, %" } },
@@ -186,7 +187,8 @@ function renderChartWithCustom(standardRows, customPoints) {
             ]
         },
         options: {
-            responsive: false,
+            responsive: true,
+            maintainAspectRatio: false,
             plugins: { legend: { position: "top" } },
             scales: {
                 y: { title: { display: true, text: "Ставка, %" } },
