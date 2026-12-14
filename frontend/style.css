@@ -180,3 +180,14 @@ td.accent { font-weight: 680; color: #a93e35; }
     outline: none;
     box-shadow: 0 0 0 3px rgba(0,123,255,0.1);
 }
+.chart-area {
+    position: relative;
+    height: 340px; /* Фиксированная высота, чтобы не прыгал */
+    margin-top: 15px;
+    width: 100%;
+}
+.chart-area canvas {
+    display: block;
+    width: 100% !important;
+    height: 100% !important;
+}
