@@ -145,7 +145,7 @@ function renderChart(rows) {
     chartInstance = new Chart(ctx, {
         type: "line",
         data: { labels, datasets: Object.values(scenarios) },
-        options: {
+       options: {
             responsive: false,
             plugins: { legend: { position: "top" } },
             scales: {
