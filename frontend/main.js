@@ -146,8 +146,7 @@ function renderChart(rows) {
         type: "line",
         data: { labels, datasets: Object.values(scenarios) },
        options: {
-            responsive: true,
-            maintainAspectRatio: false,
+            responsive: false,
             plugins: { legend: { position: "top" } },
             scales: {
                 y: { title: { display: true, text: "Ставка, %" } },
@@ -187,8 +186,7 @@ function renderChartWithCustom(standardRows, customPoints) {
             ]
         },
         options: {
-            responsive: true,
-            maintainAspectRatio: false,
+            responsive: false,
             plugins: { legend: { position: "top" } },
             scales: {
                 y: { title: { display: true, text: "Ставка, %" } },
