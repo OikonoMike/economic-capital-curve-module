@@ -1,4 +1,5 @@
 const API_BASE = "/api";
+const CUSTOM_SCENARIO_ID = 7;
 
 const SCENARIO_NAMES = {
     0: "Базовый",
@@ -7,7 +8,8 @@ const SCENARIO_NAMES = {
     3: "Увеличение наклона, %",
     4: "Уменьшение наклона, %",
     5: "Рост коротких, %",
-    6: "Снижение коротких, %"
+    6: "Снижение коротких, %",
+    [CUSTOM_SCENARIO_ID]: "Пользовательский сценарий"
 };
 
 const dateInput = document.getElementById("dateInput");
@@ -17,6 +19,8 @@ const resultsBody = document.querySelector("#resultsTable tbody");
 const downloadCsvBtn = document.getElementById("downloadCsv");
 const downloadExcelBtn = document.getElementById("downloadExcel");
 const scenariosFilter = document.getElementById("scenariosFilter");
+const customScenarioOption = document.getElementById("customScenarioOption");
+const customScenarioFilter = document.getElementById("customScenarioFilter");
 
 const modal = document.getElementById('scenarioModal');
 const openBtn = document.getElementById('openScenarioFormBtn');
@@ -35,6 +39,8 @@ const FORM_TENORS = [
 ];
 
 let allRows = [];
+let customRows = [];
+let curvesRequestId = 0;
 let chartInstance = null;
 
 function showMessage(text, type = "info") {
@@ -63,53 +69,13 @@ function renderTable(rows) {
             <td><strong>${row.scenario_code}</strong><br><small>${scenName}</small></td>
             <td>${row.tenor_label}</td>
             <td>${row.tenor_years}</td>
-            <td>${row.rate_pct}</td>
+            <td>${row.rate_pct.toFixed(4)}</td>
             <td>${row.discount_factor}</td>
             <td>${row.method}</td>
             <td>${row.is_interpolated ? "true" : "false"}</td>
             <td>${row.is_extrapolated ? "true" : "false"}</td>
             <td>${row.calculated_at}</td>
             <td>${row.run_type}</td>
-        `;
-        resultsBody.appendChild(tr);
-    });
-}
-
-function renderTableWithCustom(standardRows, customPoints) {
-    const basePoints = standardRows.filter(r => r.scenario_id === 0);
-    resultsBody.innerHTML = "";
-
-    basePoints.forEach(row => {
-        const tr = document.createElement("tr");
-        tr.innerHTML = `
-            <td><strong>base</strong><br><small>Базовый</small></td>
-            <td>${row.tenor_label}</td>
-            <td>${row.tenor_years}</td>
-            <td>${row.rate_pct}</td>
-            <td>${row.discount_factor}</td>
-            <td>${row.method}</td>
-            <td>${row.is_interpolated ? "true" : "false"}</td>
-            <td>${row.is_extrapolated ? "true" : "false"}</td>
-            <td>${row.calculated_at}</td>
-            <td>${row.run_type}</td>
-        `;
-        resultsBody.appendChild(tr);
-    });
-
-    customPoints.forEach((row, index) => {
-        const tr = document.createElement("tr");
-        const baseRow = basePoints[index];
-        tr.innerHTML = `
-            <td><strong>custom</strong><br><small>Пользовательский</small></td>
-            <td>${row.tenor_label}</td>
-            <td>${row.tenor_years}</td>
-            <td>${row.rate_pct}</td>
-            <td>${baseRow ? baseRow.discount_factor : "—"}</td>
-            <td>${baseRow ? baseRow.method : "—"}</td>
-            <td>${baseRow ? (baseRow.is_interpolated ? "true" : "false") : "—"}</td>
-            <td>${baseRow ? (baseRow.is_extrapolated ? "true" : "false") : "—"}</td>
-            <td>${baseRow ? baseRow.calculated_at : "—"}</td>
-            <td>${baseRow ? baseRow.run_type : "—"}</td>
         `;
         resultsBody.appendChild(tr);
     });
@@ -117,7 +83,10 @@ function renderTableWithCustom(standardRows, customPoints) {
 
 function renderChart(rows) {
     const ctx = document.getElementById("curveChart").getContext("2d");
-    if (chartInstance) chartInstance.destroy();
+    if (chartInstance) {
+        chartInstance.destroy();
+        chartInstance = null;
+    }
     if (rows.length === 0) return;
 
     const labels = [];
@@ -129,62 +98,25 @@ function renderChart(rows) {
         }
     });
 
-    const scenarios = {};
-    rows.forEach(r => {
-        if (!scenarios[r.scenario_id]) {
-            scenarios[r.scenario_id] = {
-                label: `${r.scenario_code} (${SCENARIO_NAMES[r.scenario_id]})`,
+    const scenarios = new Map();
+    for (const row of rows) {
+        const id = row.scenario_id;
+        const isCustom = id === CUSTOM_SCENARIO_ID;
+        if (!scenarios.has(id)) {
+            scenarios.set(id, {
+                label: isCustom ? SCENARIO_NAMES[id] : `${row.scenario_code} (${SCENARIO_NAMES[id]})`,
                 data: [],
-                borderColor: r.scenario_id === 0 ? "blue" : `hsl(${r.scenario_id * 50}, 70%, 50%)`,
+                borderColor: isCustom ? "red" : id === 0 ? "blue" : `hsl(${id * 50}, 70%, 50%)`,
+                borderDash: isCustom ? [5, 5] : [],
                 fill: false,
-            };
+            });
         }
-        scenarios[r.scenario_id].data.push(r.rate_pct);
-    });
+        scenarios.get(id).data.push(row.rate_pct);
+    }
 
     chartInstance = new Chart(ctx, {
         type: "line",
-        data: { labels, datasets: Object.values(scenarios) },
-       options: {
-            responsive: false,
-            plugins: { legend: { position: "top" } },
-            scales: {
-                y: { title: { display: true, text: "Ставка, %" } },
-                x: { title: { display: true, text: "Тенор" } },
-            },
-        },
-    });
-}
-
-function renderChartWithCustom(standardRows, customPoints) {
-    const ctx = document.getElementById("curveChart").getContext("2d");
-    if (chartInstance) chartInstance.destroy();
-    
-    const basePoints = standardRows.filter(r => r.scenario_id === 0);
-    const labels = basePoints.map(r => r.tenor_label);
-    const baseData = basePoints.map(r => r.rate_pct);
-    const customData = customPoints.map(p => p.rate_pct);
-
-    chartInstance = new Chart(ctx, {
-        type: "line",
-        data: {
-            labels: labels,
-            datasets: [
-                {
-                    label: "Базовая кривая",
-                    data: baseData,
-                    borderColor: "blue",
-                    fill: false,
-                },
-                {
-                    label: "Пользовательский сценарий",
-                    data: customData,
-                    borderColor: "red",
-                    borderDash: [5, 5],
-                    fill: false,
-                }
-            ]
-        },
+        data: { labels, datasets: Array.from(scenarios.values()) },
         options: {
             responsive: false,
             plugins: { legend: { position: "top" } },
@@ -197,27 +129,35 @@ function renderChartWithCustom(standardRows, customPoints) {
 }
 
 function applyFilter() {
-    const selectedIds = getSelectedScenarios();
-    const filteredRows = allRows.filter(r => selectedIds.includes(r.scenario_id));
+    const filteredRows = getSelectedScenarios().flatMap(id =>
+        id === CUSTOM_SCENARIO_ID ? customRows : allRows.filter(row => row.scenario_id === id)
+    );
     renderTable(filteredRows);
     renderChart(filteredRows);
 }
 
-dateInput.addEventListener('change', () => {
+function clearCurves() {
     allRows = [];
-    if (chartInstance) chartInstance.destroy();
-    document.getElementById('openScenarioFormBtn').disabled = true;
+    customRows = [];
+    customScenarioFilter.checked = false;
+    customScenarioOption.hidden = true;
+    openBtn.disabled = true;
+    modal.style.display = "none";
     scenariosFilter.style.display = "none";
-    renderTable([]);
+    applyFilter();
+}
+
+dateInput.addEventListener('change', () => {
+    curvesRequestId++;
+    clearCurves();
     clearMessage();
 });
 
 async function loadCurves() {
-    clearMessage();
+    const requestId = ++curvesRequestId;
     const date = dateInput.value;
-    
-    document.getElementById('openScenarioFormBtn').disabled = true;
-    if (chartInstance) chartInstance.destroy();
+    clearMessage();
+    clearCurves();
 
     if (!date) {
         showMessage("Пожалуйста, выберите дату.", "error");
@@ -229,33 +169,28 @@ async function loadCurves() {
     try {
         const response = await fetch(`${API_BASE}/curves?date=${date}`);
 
-        if (dateInput.value !== date) return;
+        if (requestId !== curvesRequestId) return;
 
         if (response.status === 404) {
             showMessage(`Кривые за ${date} не найдены.`, "error");
-            allRows = [];
-            renderTable([]);
-            renderChart([]);
-            scenariosFilter.style.display = "none";
-            document.getElementById('openScenarioFormBtn').disabled = true;
             return;
         }
 
         if (!response.ok) throw new Error(`Ошибка сервера: ${response.status}`);
 
         const data = await response.json();
-        if (dateInput.value !== date) return;
+        if (requestId !== curvesRequestId) return;
 
         allRows = data;
-        document.getElementById('openScenarioFormBtn').disabled = false;
+        openBtn.disabled = false;
         scenariosFilter.style.display = "flex";
         applyFilter();
         showMessage(`Загружено ${data.length} строк за ${date}.`, "info");
     } catch (err) {
-        if (dateInput.value !== date) return;
+        if (requestId !== curvesRequestId) return;
         console.error(err);
         showMessage("Сервис недоступен. Проверьте бэкенд.", "error");
-        document.getElementById('openScenarioFormBtn').disabled = true;
+        openBtn.disabled = true;
     }
 }
 
@@ -301,6 +236,15 @@ downloadExcelBtn.addEventListener("click", () => {
     if (visibleRows.length === 0) return;
 
     const worksheet = XLSX.utils.json_to_sheet(visibleRows);
+    const numericColumns = [[2, "0.####"], [3, "0.0000"], [4, "0.000000"]];
+    for (let row = 1; row <= visibleRows.length; row++) {
+        for (const [col, format] of numericColumns) {
+            const cell = worksheet[XLSX.utils.encode_cell({r: row, c: col})];
+            cell.t = "n";
+            cell.v = Number(cell.v);
+            cell.z = format;
+        }
+    }
     const workbook = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(workbook, worksheet, "Curves");
     XLSX.writeFile(workbook, `curves_${dateInput.value}.xlsx`);
@@ -359,6 +303,7 @@ window.addEventListener('click', (event) => {
 
 submitBtn.addEventListener('click', async () => {
     const reportDate = dateInput.value;
+    const requestId = curvesRequestId;
     const shiftsArray = [];
     let hasValue = false;
     let errorTenor = null;
@@ -411,14 +356,28 @@ submitBtn.addEventListener('click', async () => {
         }
 
         const customData = await response.json();
-        if (dateInput.value !== reportDate) return;
+        if (requestId !== curvesRequestId) return;
 
+        if (customData.points.some(point => !Number.isFinite(point.discount_factor))) {
+            throw new Error("Сервис не вернул DF для всех сроков пользовательской кривой");
+        }
+
+        const baseByTenor = new Map(allRows
+            .filter(row => row.scenario_id === 0)
+            .map(row => [row.tenor_label.toLowerCase(), row]));
+        customRows = customData.points.map(point => ({
+            ...baseByTenor.get(point.tenor_label.toLowerCase()),
+            ...point,
+            scenario_id: CUSTOM_SCENARIO_ID,
+            scenario_code: "custom",
+        }));
+        customScenarioOption.hidden = false;
+        customScenarioFilter.checked = true;
         modal.style.display = "none";
-        renderChartWithCustom(allRows, customData.points);
-        renderTableWithCustom(allRows, customData.points);
+        applyFilter();
 
     } catch (err) {
-        alert(`Ошибка при расчёте: ${err.message}`);
+        if (requestId === curvesRequestId) alert(`Ошибка при расчёте: ${err.message}`);
     } finally {
         submitBtn.disabled = false;
         submitBtn.textContent = originalText;

@@ -4,6 +4,7 @@ from fastapi.testclient import TestClient
 
 from src.curves_api.main import app
 from src.curves_api.database import get_db
+from src.interpolate_curve import GRID
 
 
 class FakeResult:
@@ -81,26 +82,17 @@ def test_get_curves_not_found():
 
 def make_custom_curve_rows():
     """Тестовая базовая кривая из 19 точек."""
-    labels = [
-        "1w", "2w", "1m", "2m", "3m",
-        "6m", "9m", "1y", "2y", "3y",
-        "4y", "5y", "6y", "7y", "8y",
-        "9y", "10y", "15y", "20y",
-    ]
-
-    rates = [13.0] * 19
-    rates[4] = 13.5384   # 3m
-    rates[7] = 14.1835   # 1y
-    rates[16] = 17.0535  # 10y
-
+    rates = {"3m": 13.5384, "1y": 14.1835, "10y": 17.0535}
     return [
         {
             "tenor_label": label,
-            "tenor_years": float(index + 1) / 12,
-            "rate_pct": rates[index],
-            "order_no": index + 1,
+            "tenor_years": tenor,
+            "t_mid_years": t_mid,
+            "rate_pct": rates.get(label, 13.0),
+            "discount_factor": round((1 + rates.get(label, 13.0) / 100) ** -t_mid, 6),
+            "order_no": index,
         }
-        for index, label in enumerate(labels)
+        for index, (label, tenor, t_mid) in enumerate(GRID, start=1)
     ]
 
 
@@ -137,14 +129,17 @@ def test_custom_scenario_success():
         assert points["3m"]["base_rate_pct"] == 13.5384
         assert points["3m"]["shift_pp"] == 2
         assert points["3m"]["rate_pct"] == 15.5384
+        assert points["3m"]["discount_factor"] == 0.976211
 
         assert points["1y"]["base_rate_pct"] == 14.1835
         assert points["1y"]["shift_pp"] == 0
         assert points["1y"]["rate_pct"] == 14.1835
+        assert points["1y"]["discount_factor"] == 0.890424
 
         assert points["10y"]["base_rate_pct"] == 17.0535
         assert points["10y"]["shift_pp"] == -0.5
         assert points["10y"]["rate_pct"] == 16.5535
+        assert points["10y"]["discount_factor"] == 0.233351
 
     finally:
         app.dependency_overrides.clear()
@@ -245,5 +240,23 @@ def test_custom_scenario_all_zero_shifts():
         assert response.status_code == 422
         assert "ненулевой сдвиг" in response.json()["detail"]
 
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_custom_scenario_rejects_rate_below_discounting_limit():
+    app.dependency_overrides[get_db] = lambda: FakeConnection(make_custom_curve_rows())
+
+    try:
+        response = TestClient(app).post(
+            "/v1/curves/custom-scenario",
+            json={
+                "report_date": "2026-11-20",
+                "shifts": [{"tenor_label": "3m", "shift_pp": -120}],
+            },
+        )
+
+        assert response.status_code == 422
+        assert "3m" in response.json()["detail"]
     finally:
         app.dependency_overrides.clear()
