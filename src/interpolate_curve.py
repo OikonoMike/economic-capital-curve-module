@@ -43,6 +43,13 @@ def get_base_rate(tenor, x_moex, y_moex):
         return y_moex[x_moex.index(tenor)], 'Значение MOEX'
     return float(np.interp(tenor, x_moex, y_moex)), 'Интерполяция'
 
+
+def calculate_discount_factor(rate_pct: float, t_mid_years: float) -> float:
+    """Рассчитывает DF по ставке в процентах и середине интервала в годах."""
+    rate = rate_pct / 100.0
+    return round((1 + rate) ** (-t_mid_years), 6) if rate > -1 else np.nan
+
+
 # Разделенные рассчет и сохранение
 def calculate_curves(moex_points: list) -> pd.DataFrame:
     """Считает базовую кривую, сценарии и DF. Возвращает таблицу (19 строк)."""
@@ -53,11 +60,7 @@ def calculate_curves(moex_points: list) -> pd.DataFrame:
     for label, tenor, t_mid in GRID:
         base, method = get_base_rate(tenor, x_moex, y_moex)
         s1, s2, s3, s4, s5, s6 = stress_rates(base, t_mid)
-        
-        def calc_df(rate_pct):
-            r = rate_pct / 100.0
-            return round((1 + r) ** (-t_mid), 6) if r > -1 else np.nan
-        
+
         result_rows.append({
             'тенор': label,
             'срок_лет': tenor,
@@ -65,13 +68,13 @@ def calculate_curves(moex_points: list) -> pd.DataFrame:
             'метод': method,
             'is_interpolated': int(method == 'Интерполяция'),
             'is_extrapolated': int(method == 'Экстраполяция'),
-            'Ставка_БС': round(base, 4), 'DF_БС': calc_df(base),
-            'Ставка_С1': round(s1, 4), 'DF_С1': calc_df(s1),
-            'Ставка_С2': round(s2, 4), 'DF_С2': calc_df(s2),
-            'Ставка_С3': round(s3, 4), 'DF_С3': calc_df(s3),
-            'Ставка_С4': round(s4, 4), 'DF_С4': calc_df(s4),
-            'Ставка_С5': round(s5, 4), 'DF_С5': calc_df(s5),
-            'Ставка_С6': round(s6, 4), 'DF_С6': calc_df(s6),
+            'Ставка_БС': round(base, 4), 'DF_БС': calculate_discount_factor(base, t_mid),
+            'Ставка_С1': round(s1, 4), 'DF_С1': calculate_discount_factor(s1, t_mid),
+            'Ставка_С2': round(s2, 4), 'DF_С2': calculate_discount_factor(s2, t_mid),
+            'Ставка_С3': round(s3, 4), 'DF_С3': calculate_discount_factor(s3, t_mid),
+            'Ставка_С4': round(s4, 4), 'DF_С4': calculate_discount_factor(s4, t_mid),
+            'Ставка_С5': round(s5, 4), 'DF_С5': calculate_discount_factor(s5, t_mid),
+            'Ставка_С6': round(s6, 4), 'DF_С6': calculate_discount_factor(s6, t_mid),
         })
             
     df = pd.DataFrame(result_rows)

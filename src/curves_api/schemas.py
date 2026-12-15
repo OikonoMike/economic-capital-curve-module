@@ -20,8 +20,6 @@ class CurveRow(BaseModel):
     started_by: str | None
     started_at: datetime
 
-from pydantic import Field
-
 
 class CustomScenarioShift(BaseModel):
     tenor_label: str
@@ -39,6 +37,7 @@ class CustomScenarioPoint(BaseModel):
     base_rate_pct: float
     shift_pp: float
     rate_pct: float
+    discount_factor: float
 
 
 class CustomScenarioResponse(BaseModel):

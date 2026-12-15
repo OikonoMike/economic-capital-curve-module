@@ -1,7 +1,9 @@
 import re
+from math import isfinite
 import csv
 from io import StringIO, BytesIO
 from datetime import date
+from decimal import Decimal
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import Response
@@ -15,6 +17,8 @@ from src.curves_api.schemas import (
     CustomScenarioRequest,
     CustomScenarioResponse,
 )
+from src.interpolate_curve import calculate_discount_factor
+
 
 router = APIRouter()
 
@@ -187,7 +191,9 @@ def calculate_custom_scenario(
         SELECT
             LOWER(tenor_label) AS tenor_label,
             tenor_years,
+            t_mid_years,
             rate_pct,
+            discount_factor,
             order_no
         FROM curve_latest
         WHERE report_date = :report_date
@@ -248,15 +254,34 @@ def calculate_custom_scenario(
     for row in base_rows:
         label = row["tenor_label"]
 
-        base_rate = float(row["rate_pct"])
+        base_rate = Decimal(str(row["rate_pct"]))
         shift = shifts.get(label, 0.0)
+        rate = float(base_rate + Decimal(str(shift)))
+        if not isfinite(rate) or rate <= -100:
+            raise HTTPException(
+                status_code=422,
+                detail=f"Итоговая ставка для бакета {label} должна быть конечной и больше −100%",
+            )
 
+        # При нулевом сдвиге сохраняем исходный DF, рассчитанный до округления ставки.
+        try:
+            discount_factor = (
+                calculate_discount_factor(rate, float(row["t_mid_years"]))
+                if shift
+                else float(row["discount_factor"])
+            )
+        except OverflowError as exc:
+            raise HTTPException(
+                status_code=422,
+                detail=f"Ставка для бакета {label} слишком близка к −100% для расчёта DF",
+            ) from exc
         points.append({
             "tenor_label": label,
             "tenor_years": float(row["tenor_years"]),
             "base_rate_pct": base_rate,
             "shift_pp": shift,
-            "rate_pct": base_rate + shift,
+            "rate_pct": rate,
+            "discount_factor": discount_factor,
         })
 
     return {
