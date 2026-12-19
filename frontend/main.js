@@ -122,7 +122,13 @@ function applyTemplateByName(index) {
     });
     inputsContainer.querySelectorAll('.custom-tenor-row').forEach(el => el.remove());
     (tpl.customTenors || []).forEach(ct => {
-        addCustomTenorRow(ct.tenor_months, 'm', ct.shift_pp);
+        // В шаблоне храним месяцы; если пришло больше 12, можно показать в годах
+        const months = Number(ct.tenor_months);
+        if (months % 12 === 0 && months >= 12) {
+            addCustomTenorRow(months / 12, 'y', ct.shift_pp);
+        } else {
+            addCustomTenorRow(months, 'm', ct.shift_pp);
+        }
     });
 }
 
@@ -362,7 +368,7 @@ saveTemplateBtn.addEventListener('click', () => {
         if (val !== "") {
             let months = parseFloat(val.replace(',', '.'));
             if (unit === 'y') months *= 12;
-            custom.push({ tenor_months: months, shift_pp: shift.replace(',', '.') });
+            custom.push({ tenor_months: Math.round(months * 10000) / 10000, shift_pp: shift.replace(',', '.') });
         }
     });
 
@@ -372,6 +378,10 @@ saveTemplateBtn.addEventListener('click', () => {
     if (idx >= 0) templates[idx] = newTpl; else templates.push(newTpl);
     saveTemplates(templates);
     populateTemplateSelect();
+
+    const newIdx = templates.findIndex(t => t.name === name);
+    if (newIdx >= 0) templateSelect.value = String(newIdx);
+
     alert("Шаблон сохранён!");
 });
 
@@ -451,7 +461,8 @@ submitBtn.addEventListener('click', async () => {
                 if (unit === 'm') {
                     shiftsArray.push({ tenor_months: Math.round(num * 10000) / 10000, shift_pp: shiftNum });
                 } else {
-                    shiftsArray.push({ tenor_label: `${num}y`, shift_pp: shiftNum });
+                    // Годы переводим в месяцы для API
+                    shiftsArray.push({ tenor_months: Math.round(num * 12 * 10000) / 10000, shift_pp: shiftNum });
                 }
             }
         }
