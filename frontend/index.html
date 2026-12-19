@@ -86,11 +86,31 @@
         <span class="close-btn" id="closeModalBtn">&times;</span>
         <h2>Пользовательский стресс-сценарий</h2>
         <p>Задайте сдвиги (в п.п.) для каждого срока. Оставьте пустым или укажите 0, если сдвига нет.</p>
-        <div id="scenarioInputs" class="inputs-grid"></div>
-        <button class="primary" id="submitScenarioBtn">Рассчитать</button>
+
+        <div style="margin-bottom: 15px;">
+            <label class="label">Название сценария
+                <input type="text" id="scenarioName" placeholder="Например, Мой сценарий" style="width: 100%;">
+            </label>
+        </div>
+
+        <div style="margin-bottom: 15px;">
+            <label class="label">Выбрать сохранённый шаблон
+                <select id="templateSelect" style="width: 100%;">
+                    <option value="">— Новый сценарий —</option>
+                </select>
+            </label>
+        </div>
+
+        <div id="scenarioInputs" class="inputs-grid">
+    </div>
+
+        <div style="margin-top: 15px; display: flex; gap: 10px; flex-wrap: wrap;">
+            <button class="secondary" id="addTenorBtn" type="button">＋ Добавить срок</button>
+            <button class="secondary" id="saveTemplateBtn" type="button">Сохранить шаблон</button>
+            <button class="primary" id="submitScenarioBtn" type="button">Рассчитать</button>
+        </div>
     </div>
 </div>
-
 <div id="historyModal" class="modal">
     <div class="modal-content">
         <span class="close-btn" id="closeHistoryBtn">&times;</span>
