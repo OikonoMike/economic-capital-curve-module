@@ -136,7 +136,12 @@ function renderTable(rows) {
     resultsBody.innerHTML = "";
     if (rows.length === 0) return;
 
-    rows.forEach(row => {
+    const sorted = [...rows].sort((a, b) => {
+        if (a.tenor_years !== b.tenor_years) return a.tenor_years - b.tenor_years;
+        return a.scenario_id - b.scenario_id;
+    });
+
+    sorted.forEach(row => {
         const tr = document.createElement("tr");
         const scenName = scenarioDisplayName(row.scenario_id, row.scenario_code);
         const rate = typeof row.rate_pct === 'number' ? row.rate_pct.toFixed(4) : row.rate_pct;
