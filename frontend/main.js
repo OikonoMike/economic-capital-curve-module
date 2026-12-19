@@ -98,8 +98,8 @@ function addCustomTenorRow(months = "", unit = "m", shift = "") {
         <div style="display:flex; gap:5px; align-items:center; flex-wrap:wrap;">
             <input type="text" class="custom-tenor-value" placeholder="1.5" value="${months}" style="width:70px;" inputmode="decimal">
             <select class="custom-tenor-unit" style="padding:4px;">
-                <option value="m" ${unit === 'm' ? 'selected' : ''}>мес</option>
-                <option value="y" ${unit === 'y' ? 'selected' : ''}>г</option>
+                <option value="m" ${unit === 'm' ? 'selected' : ''}>m</option>
+                <option value="y" ${unit === 'y' ? 'selected' : ''}>y</option>
             </select>
             <input type="text" class="custom-shift" placeholder="сдвиг" value="${shift}" style="width:70px;" inputmode="decimal">
             <button type="button" class="secondary remove-tenor" style="padding:4px 8px; min-height:32px;">×</button>
