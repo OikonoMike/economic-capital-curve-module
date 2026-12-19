@@ -95,13 +95,13 @@ function addCustomTenorRow(months = "", unit = "m", shift = "") {
     row.style.padding = '8px';
     row.style.borderRadius = '6px';
     row.innerHTML = `
-        <div style="display:flex; gap:5px; align-items:center;">
-            <input type="number" class="custom-tenor-value" placeholder="1.5" value="${months}" style="width:70px;" step="any">
+        <div style="display:flex; gap:5px; align-items:center; flex-wrap:wrap;">
+            <input type="text" class="custom-tenor-value" placeholder="1.5" value="${months}" style="width:70px;" inputmode="decimal">
             <select class="custom-tenor-unit" style="padding:4px;">
                 <option value="m" ${unit === 'm' ? 'selected' : ''}>мес</option>
                 <option value="y" ${unit === 'y' ? 'selected' : ''}>г</option>
             </select>
-            <input type="text" class="custom-shift" placeholder="сдвиг" value="${shift}" style="width:70px;">
+            <input type="text" class="custom-shift" placeholder="сдвиг" value="${shift}" style="width:70px;" inputmode="decimal">
             <button type="button" class="secondary remove-tenor" style="padding:4px 8px; min-height:32px;">×</button>
         </div>
     `;
@@ -158,14 +158,16 @@ function renderChart(rows) {
     }
     if (rows.length === 0) return;
 
-    const labels = [];
-    const seen = new Set();
+    const pointMap = new Map();
     rows.forEach(r => {
-        if (!seen.has(r.tenor_label)) {
-            seen.add(r.tenor_label);
-            labels.push(r.tenor_label);
+        const key = r.tenor_years;
+        if (!pointMap.has(key)) {
+            pointMap.set(key, r.tenor_label);
         }
     });
+
+    const sortedKeys = Array.from(pointMap.keys()).sort((a, b) => a - b);
+    const labels = sortedKeys.map(years => pointMap.get(years));
 
     const scenarios = new Map();
     for (const row of rows) {
@@ -174,13 +176,15 @@ function renderChart(rows) {
         if (!scenarios.has(id)) {
             scenarios.set(id, {
                 label: isCustom ? scenarioDisplayName(id, row.scenario_code) : `${row.scenario_code} (${SCENARIO_NAMES[id]})`,
-                data: [],
+                data: new Array(sortedKeys.length).fill(null),
                 borderColor: isCustom ? "red" : id === 0 ? "blue" : `hsl(${id * 50}, 70%, 50%)`,
                 borderDash: isCustom ? [5, 5] : [],
                 fill: false,
+                spanGaps: true,
             });
         }
-        scenarios.get(id).data.push(row.rate_pct);
+        const idx = sortedKeys.indexOf(row.tenor_years);
+        scenarios.get(id).data[idx] = row.rate_pct;
     }
 
     chartInstance = new Chart(ctx, {
@@ -427,20 +431,28 @@ submitBtn.addEventListener('click', async () => {
     });
 
     inputsContainer.querySelectorAll('.custom-tenor-row').forEach(row => {
-        const val = row.querySelector('.custom-tenor-value').value.trim();
+        const val = row.querySelector('.custom-tenor-value').value.trim().replace(',', '.');
         const unit = row.querySelector('.custom-tenor-unit').value;
-        let shiftVal = row.querySelector('.custom-shift').value.trim();
-        if (val !== '') {
-            let months = parseFloat(val.replace(',', '.'));
-            if (isNaN(months)) { errorTenor = "новый срок"; return; }
-            if (unit === 'y') months *= 12;
+        let shiftVal = row.querySelector('.custom-shift').value.trim().replace(',', '.');
 
-            shiftVal = shiftVal.replace(',', '.');
+        if (val !== '') {
+            const num = Number(val);
+            if (isNaN(num) || !/^[+-]?\d+(\.\d+)?$/.test(val)) {
+                errorTenor = "новый срок";
+                return;
+            }
             const shiftNum = shiftVal === '' ? 0 : Number(shiftVal);
-            if (isNaN(shiftNum)) { errorTenor = "сдвиг нового срока"; return; }
+            if (isNaN(shiftNum)) {
+                errorTenor = "сдвиг нового срока";
+                return;
+            }
             if (shiftNum !== 0) {
                 hasValue = true;
-                shiftsArray.push({ tenor_months: months, shift_pp: shiftNum });
+                if (unit === 'm') {
+                    shiftsArray.push({ tenor_months: Math.round(num * 10000) / 10000, shift_pp: shiftNum });
+                } else {
+                    shiftsArray.push({ tenor_label: `${num}y`, shift_pp: shiftNum });
+                }
             }
         }
     });
