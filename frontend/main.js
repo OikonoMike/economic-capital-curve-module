@@ -27,6 +27,10 @@ const openBtn = document.getElementById('openScenarioFormBtn');
 const closeBtn = document.getElementById('closeModalBtn');
 const submitBtn = document.getElementById('submitScenarioBtn');
 const inputsContainer = document.getElementById('scenarioInputs');
+const scenarioNameInput = document.getElementById('scenarioName');
+const templateSelect = document.getElementById('templateSelect');
+const addTenorBtn = document.getElementById('addTenorBtn');
+const saveTemplateBtn = document.getElementById('saveTemplateBtn');
 
 const historyModal = document.getElementById('historyModal');
 const openHistoryBtn = document.getElementById('openHistoryBtn');
@@ -34,7 +38,7 @@ const closeHistoryBtn = document.getElementById('closeHistoryBtn');
 const historyBody = document.querySelector("#historyTable tbody");
 
 const FORM_TENORS = [
-    '1d', '1m', '3m', '6m', '9m', '1y', '1.5y', '2y', '3y', '4y', 
+    '1d', '1m', '3m', '6m', '9m', '1y', '1.5y', '2y', '3y', '4y',
     '5y', '6y', '7y', '8y', '9y', '10y', '15y', '20y', '30y'
 ];
 
@@ -42,6 +46,7 @@ let allRows = [];
 let customRows = [];
 let curvesRequestId = 0;
 let chartInstance = null;
+let currentScenarioName = "";
 
 function showMessage(text, type = "info") {
     messageEl.textContent = text;
@@ -58,24 +63,88 @@ function getSelectedScenarios() {
     return Array.from(checkboxes).map(cb => parseInt(cb.value));
 }
 
+function scenarioDisplayName(id, code) {
+    if (id === CUSTOM_SCENARIO_ID && currentScenarioName) return currentScenarioName;
+    return SCENARIO_NAMES[id] || code;
+}
+
+function loadTemplates() {
+    const raw = localStorage.getItem('irrbb_scenario_templates');
+    return raw ? JSON.parse(raw) : [];
+}
+
+function saveTemplates(templates) {
+    localStorage.setItem('irrbb_scenario_templates', JSON.stringify(templates));
+}
+
+function populateTemplateSelect() {
+    const templates = loadTemplates();
+    templateSelect.innerHTML = '<option value="">— Новый сценарий —</option>';
+    templates.forEach((tpl, idx) => {
+        const opt = document.createElement('option');
+        opt.value = idx;
+        opt.textContent = tpl.name;
+        templateSelect.appendChild(opt);
+    });
+}
+
+function addCustomTenorRow(months = "", unit = "m", shift = "") {
+    const row = document.createElement('div');
+    row.className = 'input-group custom-tenor-row';
+    row.style.border = '1px dashed #ced4da';
+    row.style.padding = '8px';
+    row.style.borderRadius = '6px';
+    row.innerHTML = `
+        <div style="display:flex; gap:5px; align-items:center;">
+            <input type="number" class="custom-tenor-value" placeholder="1.5" value="${months}" style="width:70px;" step="any">
+            <select class="custom-tenor-unit" style="padding:4px;">
+                <option value="m" ${unit === 'm' ? 'selected' : ''}>мес</option>
+                <option value="y" ${unit === 'y' ? 'selected' : ''}>г</option>
+            </select>
+            <input type="text" class="custom-shift" placeholder="сдвиг" value="${shift}" style="width:70px;">
+            <button type="button" class="secondary remove-tenor" style="padding:4px 8px; min-height:32px;">×</button>
+        </div>
+    `;
+    inputsContainer.appendChild(row);
+    row.querySelector('.remove-tenor').addEventListener('click', () => row.remove());
+}
+
+function applyTemplateByName(index) {
+    if (index === "") return;
+    const templates = loadTemplates();
+    const tpl = templates[Number(index)];
+    if (!tpl) return;
+
+    scenarioNameInput.value = tpl.name;
+    FORM_TENORS.forEach(t => {
+        const input = document.getElementById(`shift_${t}`);
+        if (input) input.value = tpl.shifts[t] || "";
+    });
+    inputsContainer.querySelectorAll('.custom-tenor-row').forEach(el => el.remove());
+    (tpl.customTenors || []).forEach(ct => {
+        addCustomTenorRow(ct.tenor_months, 'm', ct.shift_pp);
+    });
+}
+
 function renderTable(rows) {
     resultsBody.innerHTML = "";
     if (rows.length === 0) return;
 
     rows.forEach(row => {
         const tr = document.createElement("tr");
-        const scenName = SCENARIO_NAMES[row.scenario_id] || row.scenario_code;
+        const scenName = scenarioDisplayName(row.scenario_id, row.scenario_code);
+        const rate = typeof row.rate_pct === 'number' ? row.rate_pct.toFixed(4) : row.rate_pct;
         tr.innerHTML = `
             <td><strong>${row.scenario_code}</strong><br><small>${scenName}</small></td>
             <td>${row.tenor_label}</td>
             <td>${row.tenor_years}</td>
-            <td>${row.rate_pct.toFixed(4)}</td>
+            <td>${rate}</td>
             <td>${row.discount_factor}</td>
-            <td>${row.method}</td>
+            <td>${row.method || "—"}</td>
             <td>${row.is_interpolated ? "true" : "false"}</td>
             <td>${row.is_extrapolated ? "true" : "false"}</td>
-            <td>${row.calculated_at}</td>
-            <td>${row.run_type}</td>
+            <td>${row.calculated_at || "—"}</td>
+            <td>${row.run_type || "custom"}</td>
         `;
         resultsBody.appendChild(tr);
     });
@@ -104,7 +173,7 @@ function renderChart(rows) {
         const isCustom = id === CUSTOM_SCENARIO_ID;
         if (!scenarios.has(id)) {
             scenarios.set(id, {
-                label: isCustom ? SCENARIO_NAMES[id] : `${row.scenario_code} (${SCENARIO_NAMES[id]})`,
+                label: isCustom ? scenarioDisplayName(id, row.scenario_code) : `${row.scenario_code} (${SCENARIO_NAMES[id]})`,
                 data: [],
                 borderColor: isCustom ? "red" : id === 0 ? "blue" : `hsl(${id * 50}, 70%, 50%)`,
                 borderDash: isCustom ? [5, 5] : [],
@@ -139,8 +208,9 @@ function applyFilter() {
 function clearCurves() {
     allRows = [];
     customRows = [];
-    customScenarioFilter.checked = false;
-    customScenarioOption.hidden = true;
+    currentScenarioName = "";
+    if (customScenarioFilter) customScenarioFilter.checked = false;
+    if (customScenarioOption) customScenarioOption.hidden = true;
     openBtn.disabled = true;
     modal.style.display = "none";
     scenariosFilter.style.display = "none";
@@ -168,14 +238,12 @@ async function loadCurves() {
 
     try {
         const response = await fetch(`${API_BASE}/curves?date=${date}`);
-
         if (requestId !== curvesRequestId) return;
 
         if (response.status === 404) {
             showMessage(`Кривые за ${date} не найдены.`, "error");
             return;
         }
-
         if (!response.ok) throw new Error(`Ошибка сервера: ${response.status}`);
 
         const data = await response.json();
@@ -200,11 +268,9 @@ downloadCsvBtn.addEventListener("click", () => {
         showMessage("Ничего не выбрано.", "error");
         return;
     }
-    
-    const visibleRows = Array.from(resultsBody.querySelectorAll("tr")).map(tr => 
+    const visibleRows = Array.from(resultsBody.querySelectorAll("tr")).map(tr =>
         Array.from(tr.querySelectorAll("td")).map(td => td.innerText.replace(/\n/g, ' '))
     );
-
     if (visibleRows.length === 0) return;
 
     const headers = ["Сценарий", "Тенор", "Срок (лет)", "Ставка, %", "DF", "Метод получения базовой ставки", "Интерп.", "Экстрап.", "Время расчёта", "Тип запуска"];
@@ -222,7 +288,6 @@ downloadExcelBtn.addEventListener("click", () => {
         showMessage("Ничего не выбрано.", "error");
         return;
     }
-
     const headers = ["Сценарий", "Тенор", "Срок (лет)", "Ставка, %", "DF", "Метод получения базовой ставки", "Интерп.", "Экстрап.", "Время расчёта", "Тип запуска"];
     const visibleRows = Array.from(resultsBody.querySelectorAll("tr")).map(tr => {
         const rowObj = {};
@@ -232,7 +297,6 @@ downloadExcelBtn.addEventListener("click", () => {
         });
         return rowObj;
     });
-
     if (visibleRows.length === 0) return;
 
     const worksheet = XLSX.utils.json_to_sheet(visibleRows);
@@ -264,6 +328,8 @@ openBtn.addEventListener('click', () => {
         `;
         inputsContainer.appendChild(div);
     });
+    scenarioNameInput.value = "";
+    populateTemplateSelect();
     modal.style.display = "block";
 });
 
@@ -271,6 +337,41 @@ closeBtn.addEventListener('click', () => modal.style.display = "none");
 window.addEventListener('click', (event) => {
     if (event.target === modal) modal.style.display = "none";
 });
+
+addTenorBtn.addEventListener('click', () => addCustomTenorRow());
+
+saveTemplateBtn.addEventListener('click', () => {
+    const name = scenarioNameInput.value.trim();
+    if (!name) { alert("Введите название сценария."); return; }
+
+    const shifts = {};
+    FORM_TENORS.forEach(t => {
+        const input = document.getElementById(`shift_${t}`);
+        if (input && input.value.trim() !== "") shifts[t] = input.value.trim();
+    });
+
+    const custom = [];
+    inputsContainer.querySelectorAll('.custom-tenor-row').forEach(row => {
+        const val = row.querySelector('.custom-tenor-value').value.trim();
+        const unit = row.querySelector('.custom-tenor-unit').value;
+        const shift = row.querySelector('.custom-shift').value.trim();
+        if (val !== "") {
+            let months = parseFloat(val.replace(',', '.'));
+            if (unit === 'y') months *= 12;
+            custom.push({ tenor_months: months, shift_pp: shift.replace(',', '.') });
+        }
+    });
+
+    const templates = loadTemplates();
+    const idx = templates.findIndex(t => t.name === name);
+    const newTpl = { name, shifts, customTenors: custom };
+    if (idx >= 0) templates[idx] = newTpl; else templates.push(newTpl);
+    saveTemplates(templates);
+    populateTemplateSelect();
+    alert("Шаблон сохранён!");
+});
+
+templateSelect.addEventListener('change', (e) => applyTemplateByName(e.target.value));
 
 openHistoryBtn.addEventListener('click', async () => {
     historyBody.innerHTML = "<tr><td colspan='5'>Загрузка...</td></tr>";
@@ -295,7 +396,6 @@ openHistoryBtn.addEventListener('click', async () => {
         historyBody.innerHTML = "<tr><td colspan='5'>Ошибка загрузки истории</td></tr>";
     }
 });
-
 closeHistoryBtn.addEventListener('click', () => historyModal.style.display = "none");
 window.addEventListener('click', (event) => {
     if (event.target === historyModal) historyModal.style.display = "none";
@@ -304,6 +404,7 @@ window.addEventListener('click', (event) => {
 submitBtn.addEventListener('click', async () => {
     const reportDate = dateInput.value;
     const requestId = curvesRequestId;
+    const scenarioName = scenarioNameInput.value.trim() || "Пользовательский сценарий";
     const shiftsArray = [];
     let hasValue = false;
     let errorTenor = null;
@@ -311,16 +412,13 @@ submitBtn.addEventListener('click', async () => {
     FORM_TENORS.forEach(tenor => {
         const input = document.getElementById(`shift_${tenor}`);
         let val = input.value.trim();
-
         if (val !== '') {
             val = val.replace(',', '.');
             const num = Number(val);
-            
             if (isNaN(num) || !/^[+-]?\d+(\.\d+)?$/.test(val)) {
                 errorTenor = tenor;
                 return;
             }
-            
             if (num !== 0) {
                 hasValue = true;
                 shiftsArray.push({ tenor_label: tenor, shift_pp: num });
@@ -328,13 +426,31 @@ submitBtn.addEventListener('click', async () => {
         }
     });
 
+    inputsContainer.querySelectorAll('.custom-tenor-row').forEach(row => {
+        const val = row.querySelector('.custom-tenor-value').value.trim();
+        const unit = row.querySelector('.custom-tenor-unit').value;
+        let shiftVal = row.querySelector('.custom-shift').value.trim();
+        if (val !== '') {
+            let months = parseFloat(val.replace(',', '.'));
+            if (isNaN(months)) { errorTenor = "новый срок"; return; }
+            if (unit === 'y') months *= 12;
+
+            shiftVal = shiftVal.replace(',', '.');
+            const shiftNum = shiftVal === '' ? 0 : Number(shiftVal);
+            if (isNaN(shiftNum)) { errorTenor = "сдвиг нового срока"; return; }
+            if (shiftNum !== 0) {
+                hasValue = true;
+                shiftsArray.push({ tenor_months: months, shift_pp: shiftNum });
+            }
+        }
+    });
+
     if (errorTenor) {
-        alert(`Некорректное значение для бакета ${errorTenor}. Введите число (например, 2, +2 или -0.5).`);
+        alert(`Некорректное значение для ${errorTenor}.`);
         return;
     }
-
     if (!hasValue) {
-        alert("Вы оставили все поля пустыми или ввели только нули. Укажите хотя бы один ненулевой сдвиг.");
+        alert("Укажите хотя бы один ненулевой сдвиг.");
         return;
     }
 
@@ -362,6 +478,7 @@ submitBtn.addEventListener('click', async () => {
             throw new Error("Сервис не вернул DF для всех сроков пользовательской кривой");
         }
 
+        currentScenarioName = scenarioName;
         const baseByTenor = new Map(allRows
             .filter(row => row.scenario_id === 0)
             .map(row => [row.tenor_label.toLowerCase(), row]));
