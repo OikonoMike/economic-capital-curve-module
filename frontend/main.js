@@ -136,9 +136,9 @@ function renderTable(rows) {
     resultsBody.innerHTML = "";
     if (rows.length === 0) return;
 
-    const sorted = [...rows].sort((a, b) => {
-        if (a.tenor_years !== b.tenor_years) return a.tenor_years - b.tenor_years;
-        return a.scenario_id - b.scenario_id;
+        const sorted = [...rows].sort((a, b) => {
+        if (a.scenario_id !== b.scenario_id) return a.scenario_id - b.scenario_id;
+        return a.tenor_years - b.tenor_years;
     });
 
     sorted.forEach(row => {
