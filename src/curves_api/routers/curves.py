@@ -17,7 +17,10 @@ from src.curves_api.schemas import (
     CustomScenarioRequest,
     CustomScenarioResponse,
 )
-from src.interpolate_curve import calculate_discount_factor
+from src.interpolate_curve import (
+    calculate_discount_factor,
+    get_base_rate,
+)
 
 
 router = APIRouter()
@@ -186,14 +189,18 @@ def calculate_custom_scenario(
             detail="Необходимо указать хотя бы один ненулевой сдвиг",
         )
 
-    # Получаем базовую кривую
+    # Получаем базовую кривую вместе с run_id
     query = text("""
         SELECT
+            run_id,
             LOWER(tenor_label) AS tenor_label,
             tenor_years,
             t_mid_years,
             rate_pct,
             discount_factor,
+            method,
+            is_interpolated,
+            is_extrapolated,
             order_no
         FROM curve_latest
         WHERE report_date = :report_date
@@ -217,71 +224,209 @@ def calculate_custom_scenario(
             ),
         )
 
-    # Формируем словарь пользовательских сдвигов
-    shifts = {}
+    run_id = base_rows[0]["run_id"]
 
-    for item in request.shifts:
-        label = item.tenor_label.strip().lower()
+    # Проверяем, что все точки относятся к одному запуску
+    if any(row["run_id"] != run_id for row in base_rows):
+        raise HTTPException(
+            status_code=500,
+            detail="Базовая кривая содержит точки из разных запусков",
+        )
 
-        if label in shifts:
-            raise HTTPException(
-                status_code=422,
-                detail=f"Бакет {label} указан повторно",
-            )
-
-        shifts[label] = item.shift_pp
-
-    # Проверяем существование всех бакетов
-    available_labels = {
-        row["tenor_label"]
+    # Подготавливаем стандартные бакеты
+    available_rows = {
+        row["tenor_label"]: row
         for row in base_rows
     }
 
-    unknown_labels = set(shifts) - available_labels
+    # Получаем пользовательские сдвиги
+    standard_shifts = {}
+    additional_shifts = {}
+    used_tenors = set()
 
-    if unknown_labels:
-        raise HTTPException(
-            status_code=422,
-            detail=(
-                "Неизвестные бакеты: "
-                + ", ".join(sorted(unknown_labels))
-            ),
+    for item in request.shifts:
+        if item.tenor_label is not None:
+            label = item.tenor_label
+
+            if label not in available_rows:
+                raise HTTPException(
+                    status_code=422,
+                    detail=f"Неизвестный бакет: {label}",
+                )
+
+            tenor_years = Decimal(
+                str(available_rows[label]["tenor_years"])
+            )
+
+            target = standard_shifts
+
+        else:
+            tenor_years = (
+                Decimal(str(item.tenor_months)) / Decimal("12")
+            )
+
+            label = f"{item.tenor_months:g}m"
+
+            target = additional_shifts
+
+        # Проверяем повторение сроков, включая разные форматы записи
+        if tenor_years in used_tenors:
+            raise HTTPException(
+                status_code=422,
+                detail=f"Срок {label} указан повторно",
+            )
+
+        used_tenors.add(tenor_years)
+        if target is additional_shifts:
+            target[label] = (float(tenor_years), item.shift_pp)
+        else:
+            target[label] = item.shift_pp
+
+    # Стандартные бакеты не должны повторяться в дополнительных точках
+    standard_tenors = {
+        Decimal(str(row["tenor_years"]))
+        for row in base_rows
+    }
+
+    for label in additional_shifts:
+        tenor_years = Decimal(str(float(label[:-1]) / 12))
+
+        if tenor_years in standard_tenors:
+            raise HTTPException(
+                status_code=422,
+                detail=(
+                    f"Срок {label} уже представлен "
+                    "в стандартной кривой. Используйте tenor_label."
+                ),
+            )
+
+    # Получаем исходные точки MOEX только для дополнительных сроков
+    x_moex = []
+    y_moex = []
+
+    if additional_shifts:
+        moex_query = text("""
+            SELECT tenor_years, rate_pct
+            FROM moex_raw
+            WHERE run_id = :run_id
+            ORDER BY tenor_years
+        """)
+
+        moex_result = db.execute(
+            moex_query,
+            {"run_id": run_id},
         )
 
-    # Рассчитываем пользовательскую кривую
-    points = []
+        moex_rows = moex_result.mappings().all()
 
+        if len(moex_rows) < 2:
+            raise HTTPException(
+                status_code=500,
+                detail="Недостаточно исходных точек MOEX для расчёта",
+            )
+
+        x_moex = [
+            float(row["tenor_years"])
+            for row in moex_rows
+        ]
+        y_moex = [
+            float(row["rate_pct"])
+            for row in moex_rows
+        ]
+    points = []
+    # Рассчитываем стандартные точки
     for row in base_rows:
         label = row["tenor_label"]
 
         base_rate = Decimal(str(row["rate_pct"]))
-        shift = shifts.get(label, 0.0)
+        shift = standard_shifts.get(label, 0.0)
+
         rate = float(base_rate + Decimal(str(shift)))
+
         if not isfinite(rate) or rate <= -100:
             raise HTTPException(
                 status_code=422,
-                detail=f"Итоговая ставка для бакета {label} должна быть конечной и больше −100%",
+                detail=(
+                    f"Итоговая ставка для бакета {label} "
+                    "должна быть конечной и больше −100%"
+                ),
             )
 
-        # При нулевом сдвиге сохраняем исходный DF, рассчитанный до округления ставки.
         try:
             discount_factor = (
-                calculate_discount_factor(rate, float(row["t_mid_years"]))
+                calculate_discount_factor(
+                    rate,
+                    float(row["t_mid_years"]),
+                )
                 if shift
                 else float(row["discount_factor"])
             )
         except OverflowError as exc:
             raise HTTPException(
                 status_code=422,
-                detail=f"Ставка для бакета {label} слишком близка к −100% для расчёта DF",
+                detail=f"Ставка для бакета {label} слишком близка к −100%",
             ) from exc
+
         points.append({
             "tenor_label": label,
             "tenor_years": float(row["tenor_years"]),
+            "base_rate_pct": float(base_rate),
+            "shift_pp": shift,
+            "rate_pct": rate,
+            "base_discount_factor": float(row["discount_factor"]),
+            "discount_factor": discount_factor,
+            "method": row["method"],
+            "is_interpolated": bool(row["is_interpolated"]),
+            "is_extrapolated": bool(row["is_extrapolated"]),
+        })
+
+    # Рассчитываем дополнительные точки
+    for label, (tenor_years, shift) in additional_shifts.items():
+
+        base_rate, method = get_base_rate(
+            tenor_years,
+            x_moex,
+            y_moex,
+        )
+
+        base_rate = float(base_rate)
+        rate = base_rate + shift
+
+        if not isfinite(rate) or rate <= -100:
+            raise HTTPException(
+                status_code=422,
+                detail=(
+                    f"Итоговая ставка для срока {label} "
+                    "должна быть конечной и больше −100%"
+                ),
+            )
+
+        try:
+            base_discount_factor = calculate_discount_factor(
+                base_rate,
+                tenor_years,
+            )
+            discount_factor = calculate_discount_factor(
+                rate,
+                tenor_years,
+            )
+        except OverflowError as exc:
+            raise HTTPException(
+                status_code=422,
+                detail=f"Ставка для срока {label} слишком близка к −100%",
+            ) from exc
+
+        points.append({
+            "tenor_label": label,
+            "tenor_years": tenor_years,
             "base_rate_pct": base_rate,
             "shift_pp": shift,
             "rate_pct": rate,
+            "base_discount_factor": base_discount_factor,
             "discount_factor": discount_factor,
+            "method": method,
+            "is_interpolated": method == "Интерполяция",
+            "is_extrapolated": method == "Экстраполяция",
         })
 
     return {

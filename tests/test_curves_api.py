@@ -19,34 +19,47 @@ class FakeResult:
 
 
 class FakeConnection:
-    def __init__(self, rows):
+    def __init__(self, rows, moex_rows=None):
         self.rows = rows
+        self.moex_rows = moex_rows or [
+            {"tenor_years": 0.25, "rate_pct": 13.5384},
+            {"tenor_years": 1.0, "rate_pct": 14.1835},
+            {"tenor_years": 10.0, "rate_pct": 17.0535},
+            {"tenor_years": 30.0, "rate_pct": 17.5},
+        ]
 
     def execute(self, query, params):
+        sql = str(query).lower()
+
+        if "from moex_raw" in sql:
+            return FakeResult(self.moex_rows)
+
         return FakeResult(self.rows)
 
 
-sample_row = {
-    "report_date": date(2026, 10, 30),
-    "scenario_id": 0,
-    "scenario_code": "BASE",
-    "tenor_label": "1Y",
-    "tenor_years": 1.0,
-    "t_mid_years": 1.0,
-    "rate_pct": 10.5,
-    "discount_factor": 0.9,
-    "method": "moex",
-    "is_interpolated": False,
-    "is_extrapolated": False,
-    "calculated_at": datetime(2026, 10, 30, tzinfo=timezone.utc),
-    "run_type": "manual",
-    "started_by": "test",
-    "started_at": datetime(2026, 10, 30, tzinfo=timezone.utc),
-}
-
-
 def test_get_curves_success():
-    app.dependency_overrides[get_db] = lambda: FakeConnection([sample_row])
+    app.dependency_overrides[get_db] = (
+        lambda: FakeConnection([
+            {
+                "report_date": date(2026, 10, 30),
+                "calculated_at": datetime(2026, 10, 30, 12, 0, 0),
+                "run_type": "scheduled",
+                "started_by": "test",
+                "started_at": datetime(2026, 10, 30, 12, 0, 0),
+                "scenario_id": 0,
+                "scenario_code": "BASE",
+                "tenor_label": "3m",
+                "tenor_years": 0.25,
+                "t_mid_years": 0.25,
+                "rate_pct": 13.5384,
+                "discount_factor": 0.968,
+                "method": "moex",
+                "is_interpolated": False,
+                "is_extrapolated": False,
+                "order_no": 1,
+            }
+        ])
+    )
 
     try:
         client = TestClient(app)
@@ -83,13 +96,21 @@ def test_get_curves_not_found():
 def make_custom_curve_rows():
     """Тестовая базовая кривая из 19 точек."""
     rates = {"3m": 13.5384, "1y": 14.1835, "10y": 17.0535}
+
     return [
         {
+            "run_id": 1,
             "tenor_label": label,
             "tenor_years": tenor,
             "t_mid_years": t_mid,
             "rate_pct": rates.get(label, 13.0),
-            "discount_factor": round((1 + rates.get(label, 13.0) / 100) ** -t_mid, 6),
+            "discount_factor": round(
+                (1 + rates.get(label, 13.0) / 100) ** -t_mid,
+                6,
+            ),
+            "method": "moex",
+            "is_interpolated": False,
+            "is_extrapolated": False,
             "order_no": index,
         }
         for index, (label, tenor, t_mid) in enumerate(GRID, start=1)
@@ -186,7 +207,7 @@ def test_custom_scenario_unknown_tenor():
         )
 
         assert response.status_code == 422
-        assert "Неизвестные бакеты" in response.json()["detail"]
+        assert "Неизвестный бакет" in response.json()["detail"]
 
     finally:
         app.dependency_overrides.clear()
