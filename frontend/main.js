@@ -159,7 +159,7 @@ function renderTable(rows) {
         tr.innerHTML = `
             <td><strong>${row.scenario_code}</strong><br><small>${scenName}</small></td>
             <td>${row.tenor_label}</td>
-            <td>${typeof row.tenor_years === 'number' ? row.tenor_years.toFixed(4) : row.tenor_years}</td>
+            <td>${Number(row.tenor_years.toFixed(4))}</td>
             <td>${rate}</td>
             <td>${row.discount_factor}</td>
             <td>${row.method || "—"}</td>
