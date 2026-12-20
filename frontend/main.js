@@ -12,6 +12,17 @@ const SCENARIO_NAMES = {
     [CUSTOM_SCENARIO_ID]: "Пользовательский сценарий"
 };
 
+const METHOD_MAP = {
+    "Ближайшее значение": "nearest",
+    "Значение MOEX": "moex",
+    "Интерполяция": "interpolation",
+    "Экстраполяция": "extrapolation",
+    "nearest": "nearest",
+    "moex": "moex",
+    "interpolation": "interpolation",
+    "extrapolation": "extrapolation"
+};
+
 const dateInput = document.getElementById("dateInput");
 const loadBtn = document.getElementById("loadBtn");
 const messageEl = document.getElementById("message");
