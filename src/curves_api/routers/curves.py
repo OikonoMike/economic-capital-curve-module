@@ -2,7 +2,7 @@ import re
 from math import isfinite
 import csv
 from io import StringIO, BytesIO
-from datetime import date
+from datetime import date, datetime, timezone
 from decimal import Decimal
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -429,7 +429,8 @@ def calculate_custom_scenario(
             "is_extrapolated": method == "Экстраполяция",
         })
 
+    calculated_at = datetime.now(timezone.utc)
     return {
         "report_date": request.report_date,
-        "points": points,
+        "points": [{**point, "calculated_at": calculated_at} for point in points],
     }

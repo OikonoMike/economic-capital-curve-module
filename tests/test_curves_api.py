@@ -166,6 +166,36 @@ def test_custom_scenario_success():
         app.dependency_overrides.clear()
 
 
+def test_custom_scenario_returns_same_calculation_time_for_all_points():
+    app.dependency_overrides[get_db] = (
+        lambda: FakeConnection(make_custom_curve_rows())
+    )
+
+    try:
+        started_at = datetime.now(timezone.utc)
+        response = TestClient(app).post(
+            "/v1/curves/custom-scenario",
+            json={
+                "report_date": "2026-11-20",
+                "shifts": [{"tenor_months": 1.5, "shift_pp": 2}],
+            },
+        )
+        finished_at = datetime.now(timezone.utc)
+
+        assert response.status_code == 200
+        data = response.json()
+        assert data["report_date"] == "2026-11-20"
+        assert len(data["points"]) == 20
+        assert any(point["tenor_label"] == "1.5m" for point in data["points"])
+        timestamps = {point["calculated_at"] for point in data["points"]}
+        assert len(timestamps) == 1
+        timestamp = timestamps.pop()
+        assert timestamp.endswith("Z")
+        assert started_at <= datetime.fromisoformat(timestamp) <= finished_at
+    finally:
+        app.dependency_overrides.clear()
+
+
 def test_custom_scenario_not_found():
     app.dependency_overrides[get_db] = lambda: FakeConnection([])
 

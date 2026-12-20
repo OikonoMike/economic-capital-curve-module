@@ -62,6 +62,7 @@ class CustomScenarioPoint(BaseModel):
     method: str
     is_interpolated: bool
     is_extrapolated: bool
+    calculated_at: datetime
 
 
 class CustomScenarioResponse(BaseModel):
