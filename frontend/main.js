@@ -330,10 +330,16 @@ downloadExcelBtn.addEventListener("click", () => {
     const numericColumns = [[2, "0.####"], [3, "0.0000"], [4, "0.000000"]];
     for (let row = 1; row <= visibleRows.length; row++) {
         for (const [col, format] of numericColumns) {
-            const cell = worksheet[XLSX.utils.encode_cell({r: row, c: col})];
-            cell.t = "n";
-            cell.v = Number(cell.v);
-            cell.z = format;
+            const cellRef = XLSX.utils.encode_cell({r: row, c: col});
+            const cell = worksheet[cellRef];
+            if (cell) {
+                const num = Number(String(cell.v).replace(',', '.'));
+                if (!isNaN(num)) {
+                    cell.t = "n";
+                    cell.v = num;
+                    cell.z = format;
+                }
+            }
         }
     }
     const workbook = XLSX.utils.book_new();
