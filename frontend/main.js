@@ -529,7 +529,7 @@ submitBtn.addEventListener('click', async () => {
                     method: point.method ?? (point.is_extrapolated ? "extrapolation" : point.is_interpolated ? "interpolation" : "nearest"),
                     is_interpolated: point.is_interpolated ?? false,
                     is_extrapolated: point.is_extrapolated ?? false,
-                    calculated_at: "—",
+                    calculated_at: point.calculated_at || "—",
                     run_type: "custom",
                 });
                 existingBaseLabels.add(label.toLowerCase());
