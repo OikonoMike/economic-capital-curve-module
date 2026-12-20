@@ -301,7 +301,12 @@ downloadCsvBtn.addEventListener("click", () => {
     if (visibleRows.length === 0) return;
 
     const headers = ["Сценарий", "Тенор", "Срок (лет)", "Ставка, %", "DF", "Метод получения базовой ставки", "Интерп.", "Экстрап.", "Время расчёта", "Тип запуска"];
-    const csv = [headers, ...visibleRows].map(e => e.join(";")).join("\n");
+    const csv = [headers, ...visibleRows].map(row => {
+        const fields = row.map(field => /[;"\r\n]/.test(field)
+            ? `"${field.replace(/"/g, '""')}"`
+            : field);
+        return fields.join(";");
+    }).join("\n");
     const blob = new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8;" });
     const link = document.createElement("a");
     link.href = URL.createObjectURL(blob);
@@ -443,7 +448,6 @@ submitBtn.addEventListener('click', async () => {
     const requestId = curvesRequestId;
     const scenarioName = scenarioNameInput.value.trim() || "Пользовательский сценарий";
     const shiftsArray = [];
-    let hasValue = false;
     let errorTenor = null;
 
     FORM_TENORS.forEach(tenor => {
@@ -457,7 +461,6 @@ submitBtn.addEventListener('click', async () => {
                 return;
             }
             if (num !== 0) {
-                hasValue = true;
                 shiftsArray.push({ tenor_label: tenor, shift_pp: num });
             }
         }
@@ -479,14 +482,11 @@ submitBtn.addEventListener('click', async () => {
                 errorTenor = "сдвиг нового срока";
                 return;
             }
-            if (shiftNum !== 0) {
-                hasValue = true;
-                if (unit === 'm') {
-                    shiftsArray.push({ tenor_months: Math.round(num * 10000) / 10000, shift_pp: shiftNum });
-                } else {
-                    shiftsArray.push({ tenor_months: Math.round(num * 12 * 10000) / 10000, shift_pp: shiftNum });
-                }
-            }
+            const months = unit === 'y' ? num * 12 : num;
+            shiftsArray.push({
+                tenor_months: Math.round(months * 10000) / 10000,
+                shift_pp: shiftNum,
+            });
         }
     });
 
@@ -494,8 +494,8 @@ submitBtn.addEventListener('click', async () => {
         alert(`Некорректное значение для ${errorTenor}.`);
         return;
     }
-    if (!hasValue) {
-        alert("Укажите хотя бы один ненулевой сдвиг.");
+    if (shiftsArray.length === 0) {
+        alert("Добавьте новый срок или укажите хотя бы один ненулевой сдвиг.");
         return;
     }
 

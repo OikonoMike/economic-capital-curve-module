@@ -182,11 +182,13 @@ def calculate_custom_scenario(
     request: CustomScenarioRequest,
     db: Connection = Depends(get_db),
 ):
-    # Проверяем наличие ненулевых сдвигов
-    if not any(item.shift_pp != 0 for item in request.shifts):
+    if not any(
+        item.tenor_months is not None or item.shift_pp != 0
+        for item in request.shifts
+    ):
         raise HTTPException(
             status_code=422,
-            detail="Необходимо указать хотя бы один ненулевой сдвиг",
+            detail="Добавьте новый срок или укажите хотя бы один ненулевой сдвиг",
         )
 
     # Получаем базовую кривую вместе с run_id

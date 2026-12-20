@@ -1,5 +1,6 @@
 from datetime import date, datetime, timezone
 
+import pytest
 from fastapi.testclient import TestClient
 
 from src.curves_api.main import app
@@ -265,6 +266,32 @@ def test_custom_scenario_duplicate_tenor():
         assert response.status_code == 422
         assert "повторно" in response.json()["detail"]
 
+    finally:
+        app.dependency_overrides.clear()
+
+
+@pytest.mark.parametrize("standard_shift", [0, 2])
+def test_custom_tenor_with_zero_shift(standard_shift):
+    app.dependency_overrides[get_db] = (
+        lambda: FakeConnection(make_custom_curve_rows())
+    )
+
+    try:
+        shifts = [{"tenor_months": 1.5, "shift_pp": 0}]
+        if standard_shift:
+            shifts.append({"tenor_label": "3m", "shift_pp": standard_shift})
+        response = TestClient(app).post(
+            "/v1/curves/custom-scenario",
+            json={"report_date": "2026-11-20", "shifts": shifts},
+        )
+
+        assert response.status_code == 200
+        points = {point["tenor_label"]: point for point in response.json()["points"]}
+        assert len(points) == 20
+        assert points["1.5m"]["tenor_years"] == 0.125
+        assert points["1.5m"]["rate_pct"] == points["1.5m"]["base_rate_pct"]
+        assert points["1.5m"]["discount_factor"] == points["1.5m"]["base_discount_factor"]
+        assert points["3m"]["shift_pp"] == standard_shift
     finally:
         app.dependency_overrides.clear()
 
