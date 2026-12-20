@@ -526,7 +526,7 @@ submitBtn.addEventListener('click', async () => {
                     tenor_years: point.tenor_years,
                     rate_pct: point.base_rate_pct,
                     discount_factor: point.base_discount_factor,
-                    method: point.method ?? "—",
+                    method: point.method ?? (point.is_extrapolated ? "extrapolation" : point.is_interpolated ? "interpolation" : "nearest"),
                     is_interpolated: point.is_interpolated ?? false,
                     is_extrapolated: point.is_extrapolated ?? false,
                     calculated_at: "—",
