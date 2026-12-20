@@ -43,6 +43,7 @@ const FORM_TENORS = [
 ];
 
 let allRows = [];
+let originalAllRows = [];
 let customRows = [];
 let curvesRequestId = 0;
 let chartInstance = null;
@@ -264,6 +265,7 @@ async function loadCurves() {
         if (requestId !== curvesRequestId) return;
 
         allRows = data;
+        originalAllRows = data.map(row => ({ ...row }));
         openBtn.disabled = false;
         scenariosFilter.style.display = "flex";
         applyFilter();
@@ -506,6 +508,8 @@ submitBtn.addEventListener('click', async () => {
 
         currentScenarioName = scenarioName;
 
+        allRows = originalAllRows.map(row => ({ ...row }));
+
         const existingBaseLabels = new Set(
             allRows
                 .filter(row => row.scenario_id === 0)
@@ -522,9 +526,9 @@ submitBtn.addEventListener('click', async () => {
                     tenor_years: point.tenor_years,
                     rate_pct: point.base_rate_pct,
                     discount_factor: point.base_discount_factor,
-                    method: "Ближайшее значение",
-                    is_interpolated: false,
-                    is_extrapolated: false,
+                    method: point.method ?? "—",
+                    is_interpolated: point.is_interpolated ?? false,
+                    is_extrapolated: point.is_extrapolated ?? false,
                     calculated_at: "—",
                     run_type: "custom",
                 });
