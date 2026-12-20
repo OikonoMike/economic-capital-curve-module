@@ -122,7 +122,6 @@ function applyTemplateByName(index) {
     });
     inputsContainer.querySelectorAll('.custom-tenor-row').forEach(el => el.remove());
     (tpl.customTenors || []).forEach(ct => {
-        // В шаблоне храним месяцы; если пришло больше 12, можно показать в годах
         const months = Number(ct.tenor_months);
         if (months % 12 === 0 && months >= 12) {
             addCustomTenorRow(months / 12, 'y', ct.shift_pp);
@@ -466,7 +465,6 @@ submitBtn.addEventListener('click', async () => {
                 if (unit === 'm') {
                     shiftsArray.push({ tenor_months: Math.round(num * 10000) / 10000, shift_pp: shiftNum });
                 } else {
-                    // Годы переводим в месяцы для API
                     shiftsArray.push({ tenor_months: Math.round(num * 12 * 10000) / 10000, shift_pp: shiftNum });
                 }
             }
