@@ -497,7 +497,7 @@ submitBtn.addEventListener('click', async () => {
             throw new Error(errorData.detail || "Ошибка сервера");
         }
 
-        const customData = await response.json();
+                const customData = await response.json();
         if (requestId !== curvesRequestId) return;
 
         if (customData.points.some(point => !Number.isFinite(point.discount_factor))) {
@@ -505,15 +505,46 @@ submitBtn.addEventListener('click', async () => {
         }
 
         currentScenarioName = scenarioName;
-        const baseByTenor = new Map(allRows
-            .filter(row => row.scenario_id === 0)
-            .map(row => [row.tenor_label.toLowerCase(), row]));
+
+        const existingBaseLabels = new Set(
+            allRows
+                .filter(row => row.scenario_id === 0)
+                .map(row => row.tenor_label.toLowerCase())
+        );
+
+        for (const point of customData.points) {
+            const label = point.tenor_label;
+            if (!existingBaseLabels.has(label.toLowerCase())) {
+                allRows.push({
+                    scenario_id: 0,
+                    scenario_code: "base",
+                    tenor_label: label,
+                    tenor_years: point.tenor_years,
+                    rate_pct: point.base_rate_pct,
+                    discount_factor: point.base_discount_factor,
+                    method: "Ближайшее значение",
+                    is_interpolated: false,
+                    is_extrapolated: false,
+                    calculated_at: "—",
+                    run_type: "custom",
+                });
+                existingBaseLabels.add(label.toLowerCase());
+            }
+        }
+
+        const baseByTenor = new Map(
+            allRows
+                .filter(row => row.scenario_id === 0)
+                .map(row => [row.tenor_label.toLowerCase(), row])
+        );
+
         customRows = customData.points.map(point => ({
             ...baseByTenor.get(point.tenor_label.toLowerCase()),
             ...point,
             scenario_id: CUSTOM_SCENARIO_ID,
             scenario_code: "custom",
         }));
+
         customScenarioOption.hidden = false;
         customScenarioFilter.checked = true;
         modal.style.display = "none";
