@@ -553,12 +553,17 @@ submitBtn.addEventListener('click', async () => {
                 .map(row => [row.tenor_label.toLowerCase(), row])
         );
 
-        customRows = customData.points.map(point => ({
-            ...baseByTenor.get(point.tenor_label.toLowerCase()),
-            ...point,
-            scenario_id: CUSTOM_SCENARIO_ID,
-            scenario_code: "custom",
-        }));
+                customRows = customData.points.map(point => {
+            const base = baseByTenor.get(point.tenor_label.toLowerCase()) || {};
+            return {
+                ...base,
+                ...point,
+                method: METHOD_MAP[point.method] || point.method || base.method || "—",
+                calculated_at: point.calculated_at || base.calculated_at || "—",
+                scenario_id: CUSTOM_SCENARIO_ID,
+                scenario_code: "custom",
+            };
+        });
 
         customScenarioOption.hidden = false;
         customScenarioFilter.checked = true;
